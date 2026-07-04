@@ -1,0 +1,514 @@
+{% extends "base.html" %}
+
+{% block title %}Application Details{% endblock %}
+
+{% block content %}
+
+<div class="container py-4">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+
+            <h2 class="fw-bold mb-1">
+
+                {{ application.company }}
+
+            </h2>
+
+            <p class="text-muted mb-0">
+
+                {{ application.role }}
+
+            </p>
+
+        </div>
+
+        <div>
+
+            <a
+                href="{% url 'application_update' application.pk %}"
+                class="btn btn-warning">
+
+                Edit
+
+            </a>
+
+            <a
+                href="{% url 'application_delete' application.pk %}"
+                class="btn btn-danger">
+
+                Delete
+
+            </a>
+
+        </div>
+
+    </div>
+
+    <!-- Details Card -->
+
+    <div class="card shadow-sm border-0">
+
+        <div class="card-header bg-primary text-white">
+
+            <h5 class="mb-0">
+
+                Job Application Details
+
+            </h5>
+
+        </div>
+
+        <div class="card-body">
+
+            <div class="row gy-4">
+
+                <!-- Company -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Company
+
+                    </label>
+
+                    <p>
+
+                        {{ application.company }}
+
+                    </p>
+
+                </div>
+
+                <!-- Role -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Role
+
+                    </label>
+
+                    <p>
+
+                        {{ application.role }}
+
+                    </p>
+
+                </div>
+
+                <!-- Employment Type -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Employment Type
+
+                    </label>
+
+                    <p>
+
+                        {{ application.employment_type }}
+
+                    </p>
+
+                </div>
+
+                <!-- Status -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Status
+
+                    </label>
+
+                    <p>
+
+                        {% if application.status == "Applied" %}
+
+                            <span class="badge bg-primary">
+                                Applied
+                            </span>
+
+                        {% elif application.status == "Interview" %}
+
+                            <span class="badge bg-warning text-dark">
+                                Interview
+                            </span>
+
+                        {% elif application.status == "Assessment" %}
+
+                            <span class="badge bg-info text-dark">
+                                Assessment
+                            </span>
+
+                        {% elif application.status == "Offer" %}
+
+                            <span class="badge bg-success">
+                                Offer
+                            </span>
+
+                        {% elif application.status == "Accepted" %}
+
+                            <span class="badge bg-success">
+                                Accepted
+                            </span>
+
+                        {% elif application.status == "Rejected" %}
+
+                            <span class="badge bg-danger">
+                                Rejected
+                            </span>
+
+                        {% else %}
+
+                            <span class="badge bg-secondary">
+
+                                {{ application.status }}
+
+                            </span>
+
+                        {% endif %}
+
+                    </p>
+
+                </div>
+
+                <!-- Salary -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Salary
+
+                    </label>
+
+                    <p>
+
+                        {% if application.salary %}
+
+                            ₹{{ application.salary|floatformat:0 }}
+
+                        {% else %}
+
+                            —
+
+                        {% endif %}
+
+                    </p>
+
+                </div>
+
+                <!-- Location -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Location
+
+                    </label>
+
+                    <p>
+
+                        {{ application.location|default:"—" }}
+
+                    </p>
+
+                </div>
+
+                <!-- Applied Date -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Applied Date
+
+                    </label>
+
+                    <p>
+
+                        {{ application.applied_date|date:"d M Y" }}
+
+                    </p>
+
+                </div>
+
+                <!-- Deadline -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Deadline
+
+                    </label>
+
+                    <p>
+
+                        {{ application.deadline|date:"d M Y"|default:"—" }}
+
+                    </p>
+
+                </div>
+
+                <!-- Interview Date -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Interview Date
+
+                    </label>
+
+                    <p>
+
+                        {% if application.interview_date %}
+
+                            {{ application.interview_date|date:"d M Y H:i" }}
+
+                        {% else %}
+
+                            —
+
+                        {% endif %}
+
+                    </p>
+
+                </div>
+
+                <!-- Follow-up Date -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Follow-up Date
+
+                    </label>
+
+                    <p>
+
+                        {% if application.follow_up_date %}
+
+                            {{ application.follow_up_date|date:"d M Y" }}
+
+                        {% else %}
+
+                            —
+
+                        {% endif %}
+
+                    </p>
+
+                </div>
+
+                <!-- Application Source -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Source
+
+                    </label>
+
+                    <p>
+
+                        {{ application.application_source }}
+
+                    </p>
+
+                </div>
+
+                <!-- Recruiter -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Recruiter
+
+                    </label>
+
+                    <p>
+
+                        {{ application.recruiter_name|default:"—" }}
+
+                    </p>
+
+                </div>
+
+                <!-- Recruiter Email -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Recruiter Email
+
+                    </label>
+
+                    <p>
+
+                        {{ application.recruiter_email|default:"—" }}
+
+                    </p>
+
+                </div>
+
+                <!-- Job Link -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Job Link
+
+                    </label>
+
+                    <p>
+
+                        {% if application.job_link %}
+
+                            <a
+                                href="{{ application.job_link }}"
+                                target="_blank">
+
+                                View Job Posting
+
+                            </a>
+
+                        {% else %}
+
+                            —
+
+                        {% endif %}
+
+                    </p>
+
+                </div>
+
+                <!-- Resume -->
+
+                <div class="col-md-6">
+
+                    <label class="fw-semibold">
+
+                        Resume
+
+                    </label>
+
+                    <p>
+
+                        {% if application.resume %}
+
+                            <a
+                                href="{{ application.resume.url }}"
+                                class="btn btn-success btn-sm"
+                                target="_blank"
+                                download>
+
+                                Download Resume
+
+                            </a>
+
+                        {% else %}
+
+                            <span class="text-muted">
+
+                                No Resume Uploaded
+
+                            </span>
+
+                        {% endif %}
+
+                    </p>
+
+                </div>
+
+                <!-- Notes -->
+
+                <div class="col-12">
+
+                    <label class="fw-semibold">
+
+                        Notes
+
+                    </label>
+
+                    <div class="border rounded p-3 bg-light">
+
+                        {% if application.notes %}
+
+                            {{ application.notes|linebreaks }}
+
+                        {% else %}
+
+                            <span class="text-muted">
+
+                                No notes added.
+
+                            </span>
+
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card-footer bg-white">
+
+            <div class="d-flex justify-content-between">
+
+                <a
+                    href="{% url 'application_list' %}"
+                    class="btn btn-secondary">
+
+                    Back to List
+
+                </a>
+
+                <div>
+
+                    <a
+                        href="{% url 'application_update' application.pk %}"
+                        class="btn btn-warning">
+
+                        Edit
+
+                    </a>
+
+                    <a
+                        href="{% url 'application_delete' application.pk %}"
+                        class="btn btn-danger">
+
+                        Delete
+
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

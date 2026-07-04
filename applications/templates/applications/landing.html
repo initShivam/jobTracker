@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+
+{% block title %}Job Application Tracker{% endblock %}
+
+{% block content %}
+
+<!-- ================= Hero Section ================= -->
+
+<section class="bg-primary text-white py-5">
+
+    <div class="container">
+
+        <div class="row  justify-content-center">
+
+            <div class="col-lg-6">
+
+                <h1 class="display-4 fw-bold">
+
+                    Track Your Job Applications
+                    <br>
+                    Smarter & Faster
+
+                </h1>
+
+                <p class="lead mt-3">
+
+                    Organize every job application in one place.
+                    Upload resumes, track interviews, monitor application status,
+                    and stay focused on landing your dream job.
+
+                </p>
+
+                <div class="mt-4">
+
+                    {% if user.is_authenticated %}
+
+                        <a
+                            href="{% url 'application_create' %}"
+                            class="btn btn-light btn-lg me-3">
+
+                            <i class="bi bi-plus-circle me-2"></i>
+
+                            Add Application
+
+                        </a>
+
+                    {% else %}
+
+                        <a
+                            href="{% url 'register' %}"
+                            class="btn btn-light btn-lg me-3">
+
+                            <i class="bi bi-person-plus me-2"></i>
+
+                            Get Started
+
+                        </a>
+
+                    {% endif %}
+
+                    {% if not user.is_authenticated %}
+
+                        <a
+                            href="{% url 'login' %}"
+                            class="btn btn-outline-light btn-lg">
+
+                            <i class="bi bi-box-arrow-in-right me-2"></i>
+
+                            Login
+
+                        </a>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+            <div class="col-lg-6 text-center mt-5 mt-lg-0">
+
+                <i
+                    class="bi bi-briefcase-fill"
+                    style="font-size:11rem;">
+
+                </i>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- ================= Features ================= -->
+
+<section class="py-5">
+
+    <div class="container">
+
+        <div class="text-center mb-5">
+
+            <h2 class="fw-bold">
+
+                Why Use Job Tracker?
+
+            </h2>
+
+            <p class="text-muted">
+
+                Everything you need to organize and monitor your job search.
+
+            </p>
+
+        </div>
+
+        <div class="row g-4">
+
+            <!-- Dashboard -->
+
+            <div class="col-md-6 col-lg-3">
+
+                <div class="card h-100 shadow-sm border-0 text-center">
+
+                    <div class="card-body">
+
+                        <i class="bi bi-speedometer2 display-4 text-primary"></i>
+
+                        <h5 class="mt-3">
+
+                            Dashboard
+
+                        </h5>
+
+                        <p class="text-muted">
+
+                            View application statistics, interview count,
+                            offers, rejections, and overall progress.
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- Resume Upload -->
+
+            <div class="col-md-6 col-lg-3">
+
+                <div class="card h-100 shadow-sm border-0 text-center">
+
+                    <div class="card-body">
+
+                        <i class="bi bi-file-earmark-arrow-up display-4 text-success"></i>
+
+                        <h5 class="mt-3">
+
+                            Resume Upload
+
+                        </h5>
+
+                        <p class="text-muted">
+
+                            Upload your resume directly while creating
+                            a new job application.
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- Analytics -->
+
+            <div class="col-md-6 col-lg-3">
+
+                <div class="card h-100 shadow-sm border-0 text-center">
+
+                    <div class="card-body">
+
+                        <i class="bi bi-bar-chart-line display-4 text-warning"></i>
+
+                        <h5 class="mt-3">
+
+                            Analytics
+
+                        </h5>
+
+                        <p class="text-muted">
+
+                            Visualize your applications with interactive
+                            charts and progress tracking.
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- Search -->
+
+            <div class="col-md-6 col-lg-3">
+
+                <div class="card h-100 shadow-sm border-0 text-center">
+
+                    <div class="card-body">
+
+                        <i class="bi bi-search display-4 text-danger"></i>
+
+                        <h5 class="mt-3">
+
+                            Smart Search
+
+                        </h5>
+
+                        <p class="text-muted">
+
+                            Search and filter applications by company,
+                            role, location, or application status.
+
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- ================= How It Works ================= -->
+
+<section class="bg-light py-5">
+
+    <div class="container">
+
+        <div class="text-center mb-5">
+
+            <h2 class="fw-bold">
+
+                How It Works
+
+            </h2>
+
+        </div>
+
+        <div class="row text-center g-4">
+
+            <div class="col-md-4">
+
+                <i class="bi bi-pencil-square display-4 text-primary"></i>
+
+                <h5 class="mt-3">
+
+                    Add Applications
+
+                </h5>
+
+                <p class="text-muted">
+
+                    Save company name, role, salary,
+                    location, and other job details.
+
+                </p>
+
+            </div>
+
+            <div class="col-md-4">
+
+                <i class="bi bi-upload display-4 text-success"></i>
+
+                <h5 class="mt-3">
+
+                    Upload Resume
+
+                </h5>
+
+                <p class="text-muted">
+
+                    Attach your resume while creating
+                    the application.
+
+                </p>
+
+            </div>
+
+            <div class="col-md-4">
+
+                <i class="bi bi-graph-up-arrow display-4 text-warning"></i>
+
+                <h5 class="mt-3">
+
+                    Track Progress
+
+                </h5>
+
+                <p class="text-muted">
+
+                    Stay updated with interviews,
+                    offers, and application status.
+
+                </p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- ================= Call To Action ================= -->
+
+<section class="py-5">
+
+    <div class="container text-center">
+
+        <h2 class="fw-bold">
+
+            Ready to Organize Your Job Search?
+
+        </h2>
+
+        <p class="text-muted mb-4">
+
+            Keep all your applications organized,
+            monitor interviews, and never miss an opportunity.
+
+        </p>
+
+        {% if user.is_authenticated %}
+
+            <a
+                href="{% url 'application_create' %}"
+                class="btn btn-primary btn-lg">
+
+                <i class="bi bi-plus-circle me-2"></i>
+
+                Add Your First Application
+
+            </a>
+
+        {% else %}
+
+            <a
+                href="{% url 'register' %}"
+                class="btn btn-primary btn-lg me-3">
+
+                Create Free Account
+
+            </a>
+
+            <a
+                href="{% url 'login' %}"
+                class="btn btn-outline-primary btn-lg">
+
+                Login
+
+            </a>
+
+        {% endif %}
+
+    </div>
+
+</section>
+
+{% endblock %}

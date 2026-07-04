@@ -1,0 +1,469 @@
+{% extends "base.html" %}
+
+{% block title %}Job Applications{% endblock %}
+
+{% block content %}
+
+<div class="container py-4">
+
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+
+        <div>
+            <h2 class="fw-bold mb-1">
+                Job Applications
+            </h2>
+
+            <p class="text-muted mb-0">
+                Manage and track all your job applications.
+            </p>
+        </div>
+
+        <a href="{% url 'application_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i>
+            New Application
+        </a>
+
+    </div>
+
+    
+    <!-- Search -->
+
+   <!-- Search & Filters -->
+
+<div class="card shadow-sm border-0 mb-4">
+
+    <div class="card-body">
+
+        <form method="get">
+
+            <div class="row g-3">
+
+                <div class="col-lg-4">
+
+                    <input
+                        type="text"
+                        name="q"
+                        value="{{ query }}"
+                        class="form-control"
+                        placeholder="Search Company, Role or Location">
+
+                </div>
+
+                <div class="col-lg-2">
+
+                    <select
+                        name="status"
+                        class="form-select">
+
+                        <option value="">All Status</option>
+
+                        <option value="Applied" {% if status == "Applied" %}selected{% endif %}>Applied</option>
+
+                        <option value="Interview" {% if status == "Interview" %}selected{% endif %}>Interview</option>
+
+                        <option value="Assessment" {% if status == "Assessment" %}selected{% endif %}>Assessment</option>
+
+                        <option value="Offer" {% if status == "Offer" %}selected{% endif %}>Offer</option>
+
+                        <option value="Accepted" {% if status == "Accepted" %}selected{% endif %}>Accepted</option>
+
+                        <option value="Rejected" {% if status == "Rejected" %}selected{% endif %}>Rejected</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-lg-2">
+
+                    <select
+                        name="employment_type"
+                        class="form-select">
+
+                        <option value="">Job Type</option>
+
+                        <option value="Full Time" {% if employment_type == "Full Time" %}selected{% endif %}>Full Time</option>
+
+                        <option value="Internship" {% if employment_type == "Internship" %}selected{% endif %}>Internship</option>
+
+                        <option value="Part Time" {% if employment_type == "Part Time" %}selected{% endif %}>Part Time</option>
+
+                        <option value="Remote" {% if employment_type == "Remote" %}selected{% endif %}>Remote</option>
+
+                        <option value="Hybrid" {% if employment_type == "Hybrid" %}selected{% endif %}>Hybrid</option>
+
+                        <option value="Contract" {% if employment_type == "Contract" %}selected{% endif %}>Contract</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-lg-2">
+
+                    <select
+                        name="source"
+                        class="form-select">
+
+                        <option value="">Source</option>
+
+                        <option value="LinkedIn" {% if source == "LinkedIn" %}selected{% endif %}>LinkedIn</option>
+
+                        <option value="Indeed" {% if source == "Indeed" %}selected{% endif %}>Indeed</option>
+
+                        <option value="Naukri" {% if source == "Naukri" %}selected{% endif %}>Naukri</option>
+
+                        <option value="Referral" {% if source == "Referral" %}selected{% endif %}>Referral</option>
+
+                        <option value="Company Website" {% if source == "Company Website" %}selected{% endif %}>Company Website</option>
+
+                        <option value="Other" {% if source == "Other" %}selected{% endif %}>Other</option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-lg-2 d-grid">
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary">
+
+                        <i class="bi bi-search"></i>
+
+                        Search
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+    <!-- Applications Table -->
+<div class="card shadow-sm border-0">
+
+    <div class="card-body p-0">
+
+        <div class="table-responsive">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead class="table-light">
+
+                    <tr>
+
+                        <th>Company</th>
+
+                        <th>Role</th>
+
+                        <th>Status</th>
+
+                        <th>Employment Type</th>
+
+                        <th>Salary</th>
+
+                        <th>Location</th>
+
+                        <th>Applied Date</th>
+
+                        <th>Resume</th>
+
+                        <th class="text-center">
+
+                            Actions
+
+                        </th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for application in applications %}
+
+                    <tr>
+
+                        <!-- Company -->
+                        <td>
+
+                            <div class="fw-semibold">
+
+                                {{ application.company }}
+
+                            </div>
+
+                            {% if application.job_link %}
+<a
+    href="{{ application.job_link }}"
+    target="_blank"
+    class="btn btn-sm btn-link p-0">
+
+    View Job
+
+</a>
+
+                            {% endif %}
+
+                        </td>
+
+                        <!-- Role -->
+                        <td>
+
+                            {{ application.role }}
+
+                        </td>
+
+                        <!-- Status -->
+                        <td>
+
+                            {% if application.status == "Applied" %}
+
+                                <span class="badge bg-primary">
+                                    Applied
+                                </span>
+
+                            {% elif application.status == "Interview" %}
+
+                                <span class="badge bg-warning text-dark">
+                                    Interview
+                                </span>
+
+                            {% elif application.status == "Assessment" %}
+
+                                <span class="badge bg-info text-dark">
+                                    Assessment
+                                </span>
+
+                            {% elif application.status == "Offer" %}
+
+                                <span class="badge bg-success">
+                                    Offer
+                                </span>
+
+                            {% elif application.status == "Accepted" %}
+
+                                <span class="badge bg-success">
+                                    Accepted
+                                </span>
+
+                            {% elif application.status == "Rejected" %}
+
+                                <span class="badge bg-danger">
+                                    Rejected
+                                </span>
+
+                            {% else %}
+
+                                <span class="badge bg-secondary">
+
+                                    {{ application.status }}
+
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <!-- Employment Type -->
+                        <td>
+
+                            {{ application.employment_type }}
+
+                        </td>
+
+                        <!-- Salary -->
+                        <td>
+
+                            {% if application.salary %}
+
+                                ₹{{ application.salary|floatformat:0 }}
+
+                            {% else %}
+
+                                —
+
+                            {% endif %}
+
+                        </td>
+
+                        <!-- Location -->
+                        <td>
+
+                            {{ application.location|default:"—" }}
+
+                        </td>
+
+                        <!-- Applied Date -->
+                        <td>
+
+                            {{ application.applied_date|date:"d M Y" }}
+
+                        </td>
+
+                        <!-- Resume -->
+                        <td>
+
+                            {% if application.resume %}
+
+                                <a
+                                    href="{{ application.resume.url }}"
+                                    target="_blank"
+                                    class="btn btn-sm btn-outline-success">
+
+                                    Resume
+
+                                </a>
+
+                            {% else %}
+
+                                —
+
+                            {% endif %}
+
+                        </td>
+
+                        <!-- Actions -->
+                        <td>
+
+                            <div class="d-flex justify-content-center gap-1 flex-wrap">
+
+                                <a
+                                    href="{% url 'application_detail' application.pk %}"
+                                    class="btn btn-sm btn-outline-primary">
+
+                                    View
+
+                                </a>
+
+                                <a
+                                    href="{% url 'application_update' application.pk %}"
+                                    class="btn btn-sm btn-outline-warning">
+
+                                    Edit
+
+                                </a>
+
+                                <a
+                                    href="{% url 'application_delete' application.pk %}"
+                                    class="btn btn-sm btn-outline-danger">
+
+                                    Delete
+
+                                </a>
+
+                            </div>
+
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+
+                        <td colspan="9" class="text-center py-5">
+
+                            <h5>
+
+                                No applications found.
+
+                            </h5>
+
+                            <p class="text-muted">
+
+                                Start by adding your first job application.
+
+                            </p>
+
+                            <a
+                                href="{% url 'application_create' %}"
+                                class="btn btn-primary">
+
+                                Add Application
+
+                            </a>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+    <!-- Pagination -->
+
+    {% if is_paginated %}
+
+    <nav class="mt-4">
+
+        <ul class="pagination justify-content-center">
+
+            {% if page_obj.has_previous %}
+
+                <li class="page-item">
+
+                    <a
+                        class="page-link"
+                       href="?q={{ query }}&status={{ status }}&employment_type={{ employment_type }}&source={{ source }}&page={{ page_obj.previous_page_number }}">
+                        Previous
+
+                    </a>
+
+                </li>
+
+            {% endif %}
+
+            {% for page in paginator.page_range %}
+
+                <li class="page-item {% if page == page_obj.number %}active{% endif %}">
+
+                    <a
+                        class="page-link"
+                        href="?q={{ query }}&status={{ status }}&employment_type={{ employment_type }}&source={{ source }}&page={{ page }}">
+
+                        {{ page }}
+
+                    </a>
+
+                </li>
+
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+
+                <li class="page-item">
+
+                    <a
+                        class="page-link"
+                      href="?q={{ query }}&status={{ status }}&employment_type={{ employment_type }}&source={{ source }}&page={{ page_obj.next_page_number }}">
+                        Next
+
+                    </a>
+
+                </li>
+
+            {% endif %}
+
+        </ul>
+
+    </nav>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}
