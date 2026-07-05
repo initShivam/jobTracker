@@ -1,120 +1,200 @@
-# 📌 Job Application Tracker
+# 💼 Job Application Tracker
 
-A modern Job Application Tracker built with **Django** and **Bootstrap 5** that helps job seekers organize and manage their job search efficiently.
+![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python)
+![Django](https://img.shields.io/badge/Django-5.2.7-green?logo=django)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-blue?logo=postgresql)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-5-purple?logo=bootstrap)
+![License](https://img.shields.io/badge/License-MIT-yellow)
 
-Instead of maintaining multiple spreadsheets, this application provides a centralized dashboard to:
+A modern **Job Application Tracker** built with **Django**, **PostgreSQL**, and **Bootstrap 5** that helps job seekers organize and manage their job search efficiently.
 
-* 📋 Track job applications
-* 📄 Upload and manage resumes
-* 📅 Monitor interview schedules
-* 📊 View application statistics
-* 🔍 Search and filter applications
-* 📝 Store recruiter details and notes
-* 📈 Visualize application progress with charts
+Instead of maintaining spreadsheets, this application provides a centralized dashboard to track job applications, resumes, interviews, recruiters, and application progress.
 
 ---
 
-## 🚀 Features
+## ✨ Features
 
-* 🔐 User Authentication (Register, Login, Logout)
-* 👤 User Profile Management
-* ➕ Add, Edit & Delete Job Applications
-* 📄 Resume Upload (PDF/DOC/DOCX)
-* 📅 Interview & Follow-up Tracking
-* 📊 Interactive Dashboard with Charts
-* 🔍 Search & Filter Applications
-* 📍 Job Location Tracking
-* 💰 Salary Tracking
-* 🔗 Job Posting Links
-* 👨‍💼 Recruiter Information
-* 📝 Notes for Each Application
-* 📱 Responsive Bootstrap 5 UI
-
----
-
-## 🛠️ Tech Stack
-
-**Backend**
-
-* Django 5
-* Python 3
-
-**Frontend**
-
-* HTML5
-* CSS3
-* Bootstrap 5
-* Bootstrap Icons
-* Chart.js
-
-**Database**
-
-* SQLite
-
-**Authentication**
-
-* Django Authentication System
+- 🔐 User Authentication (Register, Login, Logout)
+- 👤 User Profile Management
+- ➕ Add, Edit & Delete Job Applications
+- 📄 Resume Upload (PDF, DOC, DOCX)
+- 📅 Interview & Follow-up Tracking
+- 📊 Interactive Dashboard with Charts
+- 🔍 Search & Filter Applications
+- 📍 Job Location Tracking
+- 💰 Salary Tracking
+- 🔗 Job Posting Links
+- 👨‍💼 Recruiter Information
+- 📝 Personal Notes
+- 📱 Responsive Bootstrap UI
+- 🗄 PostgreSQL Database
 
 ---
 
-## 🎯 Purpose
+## 🛠 Tech Stack
 
-This project was developed to simplify the job application process by providing a single platform to manage applications, resumes, interview schedules, and recruiter information while offering useful analytics through a clean dashboard.
+### Backend
+- Python 3
+- Django 5.2.7
+
+### Frontend
+- HTML5
+- CSS3
+- Bootstrap 5
+- Bootstrap Icons
+- Chart.js
+
+### Database
+- PostgreSQL
+
+### Other
+- Pillow
+- python-dotenv
 
 ---
 
-## ⭐ Future Enhancements
+## 📂 Project Structure
 
-* Email Interview Reminders
-* Resume Preview
-* Export to Excel/PDF
-* Dark Mode
-* Company Analytics
-* Calendar Integration
-* Email Notifications
-* Application Status Timeline
+```
+JOB_TRACKER/
+│
+├── accounts/
+├── applications/
+├── job_tracker/
+├── media/
+├── static/
+├── templates/
+│
+├── manage.py
+├── requirements.txt
+├── README.md
+└── .env
+```
+
+---
+
+## 🚀 Installation
+
+Clone the repository
+
+```bash
+git clone https://github.com/initShivam/jobTracker.git
+```
+
+Go to the project
+
+```bash
+cd jobTracker
+```
+
+Create a virtual environment
+
+```bash
+python -m venv venv
+```
+
+Activate it
+
+### Windows
+
+```bash
+venv\Scripts\activate
+```
+
+Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+Create a `.env` file
+
+```env
+SECRET_KEY=your_secret_key
+
+DEBUG=True
+
+EMAIL_HOST_USER=your_email@gmail.com
+EMAIL_HOST_PASSWORD=your_app_password
+
+DB_NAME=jobTracker
+DB_USER=postgres
+DB_PASSWORD=your_password
+DB_HOST=localhost
+DB_PORT=5433
+```
+
+Run migrations
+
+```bash
+python manage.py migrate
+```
+
+Create a superuser
+
+```bash
+python manage.py createsuperuser
+```
+
+Start the server
+
+```bash
+python manage.py runserver
+```
+
+Open:
+
+```
+http://127.0.0.1:8000/
+```
 
 ---
 
 ## 📸 Screenshots
 
-Add screenshots here:
+### Landing Page
 
-* Landing Page
-* Dashboard
-* Application List
-* Add Application
-* Application Details
-* Profile
+(Add Screenshot)
+
+### Dashboard
+
+(Add Screenshot)
+
+### Applications
+
+(Add Screenshot)
+
+### Profile
+
+(Add Screenshot)
 
 ---
 
-## 💻 Installation
+## 🔮 Future Enhancements
 
-```bash
-git clone https://github.com/yourusername/job-application-tracker.git
+- Email Interview Reminders
+- Resume Preview
+- Calendar Integration
+- Export to Excel/PDF
+- Dark Mode
+- Email Notifications
+- Analytics Dashboard
+- Application Timeline
 
-cd job-application-tracker
+---
 
-python -m venv venv
+## 👨‍💻 Author
 
-# Windows
-venv\Scripts\activate
+**Shivam Singh**
 
-# Install dependencies
-pip install -r requirements.txt
+GitHub:
+https://github.com/initShivam
 
-python manage.py migrate
-
-python manage.py createsuperuser
-
-python manage.py runserver
-```
+LinkedIn:
+(Add LinkedIn Profile)
 
 ---
 
 ## 📄 License
 
 This project is licensed under the MIT License.
-
----
