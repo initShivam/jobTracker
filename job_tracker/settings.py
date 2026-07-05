@@ -27,9 +27,13 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 DEBUG = os.getenv("DEBUG") == "True"
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+]
 
-
+CSRF_TRUSTED_ORIGINS = [
+    "https://trackyourjob.up.railway.app",
+]
 # Application definition
 
 INSTALLED_APPS = [
