@@ -15,11 +15,7 @@ from django.views.generic import (
 from .forms import JobApplicationForm
 from .models import JobApplication
 
-
-# ==========================================
 # Landing Page
-# ==========================================
-
 class LandingPageView(TemplateView):
     template_name = "applications/landing.html"
 
@@ -29,10 +25,7 @@ class LandingPageView(TemplateView):
 
         return super().dispatch(request, *args, **kwargs)
 
-
-# ==========================================
 # Dashboard
-# ==========================================
 
 class DashboardView(LoginRequiredMixin, TemplateView):
     template_name = "applications/dashboard.html"
@@ -84,7 +77,6 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
 # ==========================================
 # Application List
-# ==========================================
 
 class ApplicationListView(LoginRequiredMixin, ListView):
     model = JobApplication
@@ -150,9 +142,7 @@ class ApplicationListView(LoginRequiredMixin, ListView):
         return context
 
 
-# ==========================================
 # Application Detail
-# ==========================================
 
 class ApplicationDetailView(LoginRequiredMixin, DetailView):
     model = JobApplication
@@ -165,9 +155,7 @@ class ApplicationDetailView(LoginRequiredMixin, DetailView):
         )
 
 
-# ==========================================
 # Create Application
-# ==========================================
 
 class ApplicationCreateView(LoginRequiredMixin, CreateView):
     model = JobApplication
@@ -211,9 +199,9 @@ class ApplicationUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_valid(form)
 
 
-# ==========================================
+
 # Delete Application
-# ==========================================
+
 
 class ApplicationDeleteView(LoginRequiredMixin, DeleteView):
     model = JobApplication

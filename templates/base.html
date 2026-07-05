@@ -15,7 +15,7 @@
 
     {% endblock %}
 
-    | Job Tracker
+    | Track Your Job
 
 </title>
 
@@ -43,7 +43,7 @@
 <body class="bg-light d-flex flex-column min-vh-100">
 
 <!-- ================= NAVBAR ================= -->
-<!-- Navbar -->
+
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
 
     <div class="container">
@@ -218,6 +218,7 @@
     </div>
 
 </nav>
+
 <!-- ================= MESSAGES ================= -->
 
 <main class="flex-grow-1">
@@ -328,8 +329,31 @@
 <script
     src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js">
 </script>
+<script>
 
-<!-- Extra JavaScript -->
+document.addEventListener("DOMContentLoaded", function () {
+
+    const alerts = document.querySelectorAll(".alert");
+
+    alerts.forEach(function (alert) {
+
+        setTimeout(function () {
+
+            alert.classList.remove("show");
+
+            setTimeout(function () {
+
+                alert.remove();
+
+            }, 300);
+
+        }, 5000);
+
+    });
+
+});
+
+</script>
 {% block extra_js %}
 
 {% endblock %}

@@ -53,8 +53,6 @@ class UserLoginView(LoginView):
         return super().form_valid(form)
 
     def form_invalid(self, form):
-        print("LOGIN FORM ERRORS:")
-        print(form.errors)
 
         messages.error(
             self.request,
