@@ -37,7 +37,6 @@ urlpatterns = [
         include("accounts.urls"),
     ),
 ]
-
 if settings.DEBUG:
     urlpatterns += static(
         settings.MEDIA_URL,
