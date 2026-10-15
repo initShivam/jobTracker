@@ -2,162 +2,585 @@
 
 {% block title %}
 {% if form.instance.pk %}
-Edit Application
+Edit Job Application
 {% else %}
-Add Application
+Add Job Application
 {% endif %}
 {% endblock %}
 
+{% block extra_css %}
+<style>
+  #application-form-root {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+  }
+  .sphere-gradient {
+    background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.45) 0%, rgba(96, 165, 250, 0.3) 40%, rgba(30, 58, 138, 0.85) 100%);
+  }
+  .sphere-small-glow {
+    background: radial-gradient(circle at 30% 30%, #93c5fd 0%, #3b82f6 50%, #1e3a8a 100%);
+  }
+  .form-control-styled:focus,
+  .form-select-styled:focus {
+    outline: none !important;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3) !important;
+    border-color: #2563eb !important;
+    background-color: #ffffff !important;
+  }
+  .form-control-styled:hover,
+  .form-select-styled:hover {
+    border-color: #94a3b8 !important;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-
-<div class="container py-4">
-
-    <div class="row justify-content-center">
-
-        <div class="col-lg-9">
-
-            <div class="card shadow border-0">
-
-                <div class="card-header bg-primary text-white">
-
-                    <h3 class="mb-0">
-
-                        {% if form.instance.pk %}
-                            Edit Job Application
-                        {% else %}
-                            Add Job Application
-                        {% endif %}
-
-                    </h3>
-
-                </div>
-
-                <div class="card-body">
-
-                    <form method="post" enctype="multipart/form-data">
-
-                        {% csrf_token %}
-
-                        {% if form.non_field_errors %}
-
-                            <div class="alert alert-danger">
-
-                                {{ form.non_field_errors }}
-
-                            </div>
-
-                        {% endif %}
-
-                        <div class="row">
-
-                            {% for field in form %}
-
-                            <div class="col-md-6 mb-3">
-
-                                <label
-                                    for="{{ field.id_for_label }}"
-                                    class="form-label fw-semibold">
-
-                                    {{ field.label }}
-
-                                    {% if field.field.required %}
-                                        <span class="text-danger">*</span>
-                                    {% endif %}
-
-                                </label>
-
-                                {{ field }}
-
-                                {% if field.name == "resume" and form.instance.resume %}
-
-                                    <div class="mt-2">
-
-                                        <small class="text-success">
-
-                                            Current Resume:
-
-                                        </small>
-
-                                        <br>
-
-                                        <a
-                                            href="{{ form.instance.resume.url }}"
-                                            target="_blank">
-
-                                            View Uploaded Resume
-
-                                        </a>
-
-                                    </div>
-
-                                {% endif %}
-
-                                {% if field.help_text %}
-
-                                    <div class="form-text">
-
-                                        {{ field.help_text }}
-
-                                    </div>
-
-                                {% endif %}
-
-                                {% for error in field.errors %}
-
-                                    <div class="text-danger small">
-
-                                        {{ error }}
-
-                                    </div>
-
-                                {% endfor %}
-
-                            </div>
-
-                            {% endfor %}
-
-                        </div>
-
-                        <hr>
-
-                        <div class="d-flex justify-content-between">
-
-                            <a
-                                href="{% url 'application_list' %}"
-                                class="btn btn-secondary">
-
-                                Cancel
-
-                            </a>
-
-                            <button
-                                type="submit"
-                                class="btn btn-primary">
-
-                                {% if form.instance.pk %}
-
-                                    Update Application
-
-                                {% else %}
-
-                                    Save Application
-
-                                {% endif %}
-
-                            </button>
-
-                        </div>
-
-                    </form>
-
-                </div>
-
-            </div>
-
+<div id="application-form-root" class="max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 text-slate-800">
+
+  <div class="w-full bg-white rounded-2xl shadow-card border border-slate-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]">
+
+    <!-- BEGIN: Left Hero / Brand Visual Panel -->
+    <aside class="relative lg:col-span-4 bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-950 p-6 sm:p-8 flex flex-col justify-between text-white overflow-hidden" data-purpose="brand-sidebar">
+      <!-- Floating 3D Spheres & Decorative Ambient Glows -->
+      <div class="absolute -top-12 -left-12 w-48 h-48 rounded-full sphere-gradient opacity-80 blur-[2px] pointer-events-none transform -rotate-12"></div>
+      <div class="absolute top-1/2 -right-16 w-40 h-40 rounded-full sphere-small-glow opacity-75 blur-[1px] pointer-events-none shadow-glow"></div>
+      <div class="absolute -bottom-16 -left-8 w-56 h-56 rounded-full sphere-gradient opacity-70 blur-[4px] pointer-events-none"></div>
+
+      <!-- Upper Content -->
+      <div class="relative z-10 space-y-5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-[11px] font-semibold tracking-wider uppercase text-blue-100">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-300"></span>
+          Job Application Form
         </div>
 
-    </div>
+        <div>
+          <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight font-['Plus_Jakarta_Sans'] leading-tight m-0 text-white">
+            {% if form.instance.pk %}
+              Update <br/><span class="text-blue-300">Milestone.</span>
+            {% else %}
+              Track Your <br/><span class="text-blue-300">Journey.</span>
+            {% endif %}
+          </h1>
+          <p class="mt-4 text-blue-100/80 text-sm leading-relaxed mb-0">
+            {% if form.instance.pk %}
+              Keep your application updated with recent interviews, status changes, and notes to stay on top of your career progression.
+            {% else %}
+              Add your target role, timeline, and interview milestones in one high-performance workspace designed for your career progression.
+            {% endif %}
+          </p>
+        </div>
 
+        <!-- Feature Checklist Cards -->
+        <div class="space-y-3 pt-2">
+          <div class="flex items-start gap-3 p-3 rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10">
+            <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+              </svg>
+            </div>
+            <div>
+              <h4 class="text-xs font-bold text-white uppercase tracking-wider m-0">Automated Status</h4>
+              <p class="text-xs text-blue-100/70 mt-0.5 mb-0">Keep track of interview rounds, responses &amp; dates seamlessly.</p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-3 p-3 rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10">
+            <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+              </svg>
+            </div>
+            <div>
+              <h4 class="text-xs font-bold text-white uppercase tracking-wider m-0">Resume Association</h4>
+              <p class="text-xs text-blue-100/70 mt-0.5 mb-0">Store specific tailored CV versions per application.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lower Footnote -->
+      <div class="relative z-10 pt-8 mt-auto border-t border-white/10 flex items-center justify-between text-xs text-blue-200/70">
+        <span>Job Tracker v2.4</span>
+        <span class="inline-flex items-center gap-1">
+          <svg class="w-3.5 h-3.5 text-blue-300" fill="currentColor" viewBox="0 0 20 20">
+            <path clip-rule="evenodd" d="M10 1.944A11.954 11.954 0 012.166 5C2.056 5.649 2 6.319 2 7c0 5.225 3.34 9.67 8 11.317C14.66 16.67 18 12.225 18 7c0-.682-.057-1.35-.166-2.001A11.954 11.954 0 0110 1.944zM11 14a1 1 0 11-2 0 1 1 0 012 0zm0-7a1 1 0 10-2 0v3a1 1 0 102 0V7z" fill-rule="evenodd"></path>
+          </svg>
+          SSL Encrypted
+        </span>
+      </div>
+    </aside>
+    <!-- END: Left Hero / Brand Visual Panel -->
+
+    <!-- BEGIN: Right Form Panel -->
+    <section class="lg:col-span-8 p-6 sm:p-10 bg-white flex flex-col justify-between" data-purpose="job-application-form-panel">
+      <div>
+        <!-- Header block with badge -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-slate-100">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900 font-['Plus_Jakarta_Sans'] m-0">
+              {% if form.instance.pk %}
+                Edit Job Application
+              {% else %}
+                Add Job Application
+              {% endif %}
+            </h2>
+            <p class="text-sm text-slate-500 mt-1 mb-0">Fill in the details below to track your job application progress.</p>
+          </div>
+          <div class="self-start sm:self-auto inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100">
+            <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+            Job Application Tracker
+          </div>
+        </div>
+
+        {% if form.non_field_errors %}
+          <div class="mt-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+            {{ form.non_field_errors }}
+          </div>
+        {% endif %}
+
+        <!-- Django Form -->
+        <form method="post" enctype="multipart/form-data" class="mt-6 space-y-5" id="job-application-form">
+          {% csrf_token %}
+
+          <!-- Row 1: Company & Role -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Company -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.company.id_for_label }}">
+                Company <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900 placeholder:text-slate-400"
+                       id="{{ form.company.id_for_label }}"
+                       name="{{ form.company.html_name }}"
+                       value="{{ form.company.value|default_if_none:'' }}"
+                       placeholder="e.g. Acme Corp or Google"
+                       required
+                       type="text"/>
+              </div>
+              {% if form.company.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.company.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Role -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.role.id_for_label }}">
+                Role <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900 placeholder:text-slate-400"
+                       id="{{ form.role.id_for_label }}"
+                       name="{{ form.role.html_name }}"
+                       value="{{ form.role.value|default_if_none:'' }}"
+                       placeholder="e.g. Senior Frontend Engineer"
+                       required
+                       type="text"/>
+              </div>
+              {% if form.role.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.role.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Row 2: Employment Type & Status -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Employment Type -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.employment_type.id_for_label }}">
+                Employment Type <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <select class="form-select-styled block w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900"
+                        id="{{ form.employment_type.id_for_label }}"
+                        name="{{ form.employment_type.html_name }}"
+                        required>
+                  {% for value, text in form.fields.employment_type.choices %}
+                    <option value="{{ value }}" {% if form.employment_type.value == value %}selected{% endif %}>{{ text }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              {% if form.employment_type.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.employment_type.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Application Status -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.status.id_for_label }}">
+                Status <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <select class="form-select-styled block w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900"
+                        id="{{ form.status.id_for_label }}"
+                        name="{{ form.status.html_name }}"
+                        required>
+                  {% for value, text in form.fields.status.choices %}
+                    <option value="{{ value }}" {% if form.status.value == value %}selected{% endif %}>{{ text }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              {% if form.status.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.status.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Row 3: Salary & Resume Upload -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Salary -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.salary.id_for_label }}">
+                Salary
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900 placeholder:text-slate-400"
+                       id="{{ form.salary.id_for_label }}"
+                       name="{{ form.salary.html_name }}"
+                       value="{{ form.salary.value|default_if_none:'' }}"
+                       placeholder="e.g. 800000"
+                       type="number"
+                       step="0.01"/>
+              </div>
+              {% if form.salary.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.salary.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Resume Upload -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.resume.id_for_label }}">
+                Resume
+              </label>
+              <div class="relative flex items-center">
+                <input class="sr-only"
+                       id="{{ form.resume.id_for_label }}"
+                       name="{{ form.resume.html_name }}"
+                       type="file"
+                       onchange="document.getElementById('file-chosen-text').textContent = this.files[0] ? this.files[0].name : 'No file chosen';"/>
+                <label class="w-full flex items-center justify-between px-3.5 py-2 text-sm bg-slate-50/60 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-100/70 border-dashed hover:border-blue-400 transition"
+                       for="{{ form.resume.id_for_label }}">
+                  <span class="inline-flex items-center text-xs font-semibold text-slate-700 bg-white px-2.5 py-1 rounded-md border border-slate-200 shadow-2xs">
+                    <svg class="w-3.5 h-3.5 mr-1 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                    </svg>
+                    Choose File
+                  </span>
+                  <span class="text-xs text-slate-400 truncate max-w-[170px]" id="file-chosen-text">
+                    {% if form.instance.resume %}
+                      {{ form.instance.resume.name|slice:"8:" }}
+                    {% else %}
+                      No file chosen
+                    {% endif %}
+                  </span>
+                </label>
+              </div>
+              {% if form.instance.resume %}
+                <div class="mt-1 flex items-center gap-1.5 text-xs text-emerald-600">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                  </svg>
+                  <span>Uploaded:</span>
+                  <a href="{% url 'resume_download' form.instance.pk %}" class="underline font-medium hover:text-emerald-800">
+                    View Resume
+                  </a>
+                </div>
+              {% endif %}
+              {% if form.resume.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.resume.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Row 4: Applied Date & Deadline -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Applied Date -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.applied_date.id_for_label }}">
+                Applied Date <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-800"
+                       id="{{ form.applied_date.id_for_label }}"
+                       name="{{ form.applied_date.html_name }}"
+                       value="{{ form.applied_date.value|date:'Y-m-d'|default:form.applied_date.value|default_if_none:'' }}"
+                       required
+                       type="date"/>
+              </div>
+              {% if form.applied_date.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.applied_date.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Deadline -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.deadline.id_for_label }}">
+                Deadline
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-800"
+                       id="{{ form.deadline.id_for_label }}"
+                       name="{{ form.deadline.html_name }}"
+                       value="{{ form.deadline.value|date:'Y-m-d'|default:form.deadline.value|default_if_none:'' }}"
+                       type="date"/>
+              </div>
+              {% if form.deadline.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.deadline.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Row 5: Interview Date & Follow Up Date -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Interview Date & Time -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.interview_date.id_for_label }}">
+                Interview Date
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-800"
+                       id="{{ form.interview_date.id_for_label }}"
+                       name="{{ form.interview_date.html_name }}"
+                       value="{{ form.interview_date.value|date:'Y-m-d\TH:i'|default:form.interview_date.value|default_if_none:'' }}"
+                       type="datetime-local"/>
+              </div>
+              {% if form.interview_date.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.interview_date.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Follow Up Date -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.follow_up_date.id_for_label }}">
+                Follow Up Date
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 00-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-800"
+                       id="{{ form.follow_up_date.id_for_label }}"
+                       name="{{ form.follow_up_date.html_name }}"
+                       value="{{ form.follow_up_date.value|date:'Y-m-d'|default:form.follow_up_date.value|default_if_none:'' }}"
+                       type="date"/>
+              </div>
+              {% if form.follow_up_date.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.follow_up_date.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Row 6: Location & Job Link -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Location -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.location.id_for_label }}">
+                Location
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                    <path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900 placeholder:text-slate-400"
+                       id="{{ form.location.id_for_label }}"
+                       name="{{ form.location.html_name }}"
+                       value="{{ form.location.value|default_if_none:'' }}"
+                       placeholder="e.g. San Francisco, CA / Remote"
+                       type="text"/>
+              </div>
+              {% if form.location.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.location.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Job Link URL -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.job_link.id_for_label }}">
+                Job Link
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900 placeholder:text-slate-400"
+                       id="{{ form.job_link.id_for_label }}"
+                       name="{{ form.job_link.html_name }}"
+                       value="{{ form.job_link.value|default_if_none:'' }}"
+                       placeholder="https://jobs.lever.co/company/role"
+                       type="url"/>
+              </div>
+              {% if form.job_link.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.job_link.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Row 7: Application Source & Recruiter Name -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Application Source -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.application_source.id_for_label }}">
+                Application Source <span class="text-rose-500">*</span>
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <select class="form-select-styled block w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900"
+                        id="{{ form.application_source.id_for_label }}"
+                        name="{{ form.application_source.html_name }}"
+                        required>
+                  {% for value, text in form.fields.application_source.choices %}
+                    <option value="{{ value }}" {% if form.application_source.value == value %}selected{% endif %}>{{ text }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              {% if form.application_source.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.application_source.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Recruiter Name -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.recruiter_name.id_for_label }}">
+                Recruiter Name
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900 placeholder:text-slate-400"
+                       id="{{ form.recruiter_name.id_for_label }}"
+                       name="{{ form.recruiter_name.html_name }}"
+                       value="{{ form.recruiter_name.value|default_if_none:'' }}"
+                       placeholder="e.g. Sarah Jenkins"
+                       type="text"/>
+              </div>
+              {% if form.recruiter_name.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.recruiter_name.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Row 8: Recruiter Email & Notes -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Recruiter Email -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.recruiter_email.id_for_label }}">
+                Recruiter Email
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                </div>
+                <input class="form-control-styled block w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900 placeholder:text-slate-400"
+                       id="{{ form.recruiter_email.id_for_label }}"
+                       name="{{ form.recruiter_email.html_name }}"
+                       value="{{ form.recruiter_email.value|default_if_none:'' }}"
+                       placeholder="sarah.j@company.com"
+                       type="email"/>
+              </div>
+              <p class="mt-2 text-[11px] text-slate-400 mb-0">We'll use this for quick contact notes and alerts.</p>
+              {% if form.recruiter_email.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.recruiter_email.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Notes -->
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5" for="{{ form.notes.id_for_label }}">
+                Notes
+              </label>
+              <div class="relative rounded-xl shadow-sm">
+                <textarea class="form-control-styled block w-full p-3.5 text-sm bg-slate-50/60 border border-slate-200 rounded-xl transition duration-150 text-slate-900 placeholder:text-slate-400 resize-y"
+                          id="{{ form.notes.id_for_label }}"
+                          name="{{ form.notes.html_name }}"
+                          placeholder="Key responsibilities, referral details, or interview prep thoughts..."
+                          rows="3">{{ form.notes.value|default_if_none:'' }}</textarea>
+              </div>
+              {% if form.notes.errors %}
+                <p class="text-rose-500 text-xs mt-1">{{ form.notes.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Form Actions Row -->
+          <div class="pt-6 border-t border-slate-100 flex flex-col-reverse sm:flex-row items-center justify-between gap-3">
+            <a class="w-full sm:w-auto px-6 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium text-sm transition-all duration-150 text-center no-underline"
+               href="{% url 'application_list' %}">
+              Cancel
+            </a>
+            <button class="w-full sm:w-auto px-7 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold text-sm shadow-md hover:shadow-lg shadow-blue-500/25 transform active:scale-[0.99] transition-all duration-150 inline-flex items-center justify-center gap-2 border-0 cursor-pointer"
+                    type="submit">
+              <span>
+                {% if form.instance.pk %}
+                  Update Application
+                {% else %}
+                  Save Application
+                {% endif %}
+              </span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+              </svg>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+    <!-- END: Right Form Panel -->
+
+  </div>
 </div>
-
 {% endblock %}

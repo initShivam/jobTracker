@@ -2,806 +2,464 @@
 
 {% block title %}Dashboard{% endblock %}
 
+{% block extra_css %}
+<style>
+  /* Base page styling tweaks for modern clean dashboard */
+  #dashboard-page-root {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+  }
+  #dashboard-page-root .chart-grid-line {
+    stroke: #f1f5f9;
+    stroke-dasharray: 4 4;
+  }
+  #dashboard-page-root .pulse-glow {
+    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0.4);
+  }
+</style>
+{% endblock %}
+
 {% block content %}
+<div id="dashboard-page-root" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8 text-slate-800">
 
-<div class="container py-4">
+  <!-- BEGIN: PageTitleArea -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2">
+    <div>
+      <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl m-0">Dashboard</h1>
+      <p class="mt-1 text-sm sm:text-base text-slate-500 font-normal mb-0">Welcome back! Here's an overview of your job applications.</p>
+    </div>
+    <div>
+      <a href="{% url 'application_create' %}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm hover:shadow-md transition active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 no-underline">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+        </svg>
+        <span>+ Add Application</span>
+      </a>
+    </div>
+  </div>
+  <!-- END: PageTitleArea -->
 
-    <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+  <!-- BEGIN: StatMetricsGrid (Normalized, clean responsive cards) -->
+  <section aria-label="Summary Statistics" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4" data-purpose="stat-metrics">
+    <!-- Metric: Total -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-blue-600"></div>
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-blue-600 transition-colors">Total</span>
+      <div class="mt-1 text-2xl sm:text-3xl font-extrabold text-blue-600 tracking-tight">{{ total_applications|default:0 }}</div>
+    </div>
+    <!-- Metric: Applied -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-sky-500"></div>
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-sky-500 transition-colors">Applied</span>
+      <div class="mt-1 text-2xl sm:text-3xl font-extrabold text-sky-500 tracking-tight">{{ applied_count|default:0 }}</div>
+    </div>
+    <!-- Metric: Interview -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-amber-500"></div>
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-amber-500 transition-colors">Interview</span>
+      <div class="mt-1 text-2xl sm:text-3xl font-extrabold text-amber-500 tracking-tight">{{ interview_count|default:0 }}</div>
+    </div>
+    <!-- Metric: Offer -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-emerald-500"></div>
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-emerald-500 transition-colors">Offer</span>
+      <div class="mt-1 text-2xl sm:text-3xl font-extrabold text-emerald-500 tracking-tight">{{ offer_count|default:0 }}</div>
+    </div>
+    <!-- Metric: Rejected -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-rose-500"></div>
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-rose-500 transition-colors">Rejected</span>
+      <div class="mt-1 text-2xl sm:text-3xl font-extrabold text-rose-500 tracking-tight">{{ rejected_count|default:0 }}</div>
+    </div>
+    <!-- Metric: Accepted -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-teal-500"></div>
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 group-hover:text-teal-500 transition-colors">Accepted</span>
+      <div class="mt-1 text-2xl sm:text-3xl font-extrabold text-teal-600 tracking-tight">{{ accepted_count|default:0 }}</div>
+    </div>
+  </section>
+  <!-- END: StatMetricsGrid -->
 
-        <div>
-
-            <h2 class="fw-bold mb-1">
-
-                Dashboard
-
-            </h2>
-
-            <p class="text-muted mb-0">
-
-                Welcome back! Here's an overview of your job applications.
-
-            </p>
-
-        </div>
-
-        <div>
-
-            <a
-                href="{% url 'application_create' %}"
-                class="btn btn-primary">
-
-                + Add Application
-
-            </a>
-
-        </div>
-
+  <!-- BEGIN: AnalyticsChartsSection -->
+  <section aria-label="Analytics Section" class="grid grid-cols-1 lg:grid-cols-2 gap-6" data-purpose="charts-row">
+    <!-- Chart Card 1: Applications by Status -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card flex flex-col overflow-hidden" data-purpose="chart-status-distribution">
+      <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900 tracking-tight m-0">Applications by Status</h2>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">{{ total_applications|default:0 }} Total</span>
+      </div>
+      <div class="p-6 flex-1 flex flex-col items-center justify-center min-h-[300px]">
+        {% if total_applications %}
+          <div class="w-full flex justify-center items-center" style="max-height: 280px; position: relative;">
+            <canvas id="pieChart" style="max-height: 260px;"></canvas>
+          </div>
+        {% else %}
+          <div class="text-center py-10 text-slate-400">
+            <svg class="w-12 h-12 mx-auto mb-2 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
+            </svg>
+            <p class="text-sm">No data available for chart</p>
+          </div>
+        {% endif %}
+      </div>
     </div>
 
-
-    <!-- Statistics Cards -->
-    <div class="row g-4 mb-5">
-
-        <div class="col-lg-2 col-md-4 col-6">
-
-            <div class="card shadow-sm border-0 text-center h-100">
-
-                <div class="card-body">
-
-                    <h6 class="text-muted">
-
-                        Total
-
-                    </h6>
-
-                    <h2 class="fw-bold text-primary">
-
-                        {{ total_applications }}
-
-                    </h2>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="col-lg-2 col-md-4 col-6">
-
-            <div class="card shadow-sm border-0 text-center h-100">
-
-                <div class="card-body">
-
-                    <h6 class="text-muted">
-
-                        Applied
-
-                    </h6>
-
-                    <h2 class="fw-bold text-info">
-
-                        {{ applied_count }}
-
-                    </h2>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="col-lg-2 col-md-4 col-6">
-
-            <div class="card shadow-sm border-0 text-center h-100">
-
-                <div class="card-body">
-
-                    <h6 class="text-muted">
-
-                        Interview
-
-                    </h6>
-
-                    <h2 class="fw-bold text-warning">
-
-                        {{ interview_count }}
-
-                    </h2>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="col-lg-2 col-md-4 col-6">
-
-            <div class="card shadow-sm border-0 text-center h-100">
-
-                <div class="card-body">
-
-                    <h6 class="text-muted">
-
-                        Offer
-
-                    </h6>
-
-                    <h2 class="fw-bold text-success">
-
-                        {{ offer_count }}
-
-                    </h2>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="col-lg-2 col-md-4 col-6">
-
-            <div class="card shadow-sm border-0 text-center h-100">
-
-                <div class="card-body">
-
-                    <h6 class="text-muted">
-
-                        Rejected
-
-                    </h6>
-
-                    <h2 class="fw-bold text-danger">
-
-                        {{ rejected_count }}
-
-                    </h2>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="col-lg-2 col-md-4 col-6">
-
-            <div class="card shadow-sm border-0 text-center h-100">
-
-                <div class="card-body">
-
-                    <h6 class="text-muted">
-
-                        Accepted
-
-                    </h6>
-
-                    <h2 class="fw-bold text-success">
-
-                        {{ accepted_count }}
-
-                    </h2>
-
-                </div>
-
-            </div>
-
-        </div>
-
+    <!-- Chart Card 2: Status Comparison -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card flex flex-col overflow-hidden" data-purpose="chart-status-comparison">
+      <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900 tracking-tight m-0">Status Comparison</h2>
+        <span class="text-xs text-slate-400">Applications count</span>
+      </div>
+      <div class="p-6 flex-1 flex flex-col justify-center min-h-[300px]">
+        {% if total_applications %}
+          <div class="w-full" style="max-height: 280px; position: relative;">
+            <canvas id="barChart" style="max-height: 260px;"></canvas>
+          </div>
+        {% else %}
+          <div class="text-center py-10 text-slate-400">
+            <svg class="w-12 h-12 mx-auto mb-2 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+            </svg>
+            <p class="text-sm">No data available for comparison</p>
+          </div>
+        {% endif %}
+      </div>
     </div>
-
-
-    <!-- Charts -->
-    <div class="row">
-
-        <!-- Pie Chart -->
-
-        <div class="col-lg-6 mb-4">
-
-            <div class="card shadow-sm border-0 h-100">
-
-                <div class="card-header bg-white">
-
-                    <h5 class="mb-0">
-
-                        Applications by Status
-
-                    </h5>
-
-                </div>
-
-                <div class="card-body">
-
-                    <canvas
-                        id="pieChart"
-                        height="280">
-
-                    </canvas>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <!-- Bar Chart -->
-
-        <div class="col-lg-6 mb-4">
-
-            <div class="card shadow-sm border-0 h-100">
-
-                <div class="card-header bg-white">
-
-                    <h5 class="mb-0">
-
-                        Status Comparison
-
-                    </h5>
-
-                </div>
-
-                <div class="card-body">
-
-                    <canvas
-                        id="barChart"
-                        height="280">
-
-                    </canvas>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-<!-- Recent Applications -->
-<div class="row">
-<div class="col-lg-8 mb-4">
-
-    <div class="card shadow-sm border-0">
-
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-
-            <h5 class="mb-0">
-
-                Recent Applications
-
-            </h5>
-
-            <a
-                href="{% url 'application_list' %}"
-                class="btn btn-sm btn-outline-primary">
-
-                View All
-
-            </a>
-
-        </div>
-
-        <div class="card-body p-0">
-
-            <div class="table-responsive">
-
-                <table class="table table-hover align-middle mb-0">
-
-                    <thead class="table-light">
-
-                        <tr>
-
-                            <th>Company</th>
-
-                            <th>Role</th>
-
-                            <th>Status</th>
-
-                            <th>Applied Date</th>
-
-                            <th class="text-center">
-
-                                Actions
-
-                            </th>
-
-                        </tr>
-
-                    </thead>
-
-                    <tbody>
-
-                        {% for application in recent_applications %}
-
-                        <tr>
-
-                            <!-- Company -->
-
-                            <td>
-
-                                <strong>
-
-                                    {{ application.company }}
-
-                                </strong>
-
-                                {% if application.location %}
-
-                                    <br>
-
-                                    <small class="text-muted">
-
-                                        {{ application.location }}
-
-                                    </small>
-
-                                {% endif %}
-
-                            </td>
-
-                            <!-- Role -->
-
-                            <td>
-
-                                {{ application.role }}
-
-                            </td>
-
-                            <!-- Status -->
-
-                            <td>
-
-                                {% if application.status == "Applied" %}
-
-                                    <span class="badge bg-primary">
-
-                                        Applied
-
-                                    </span>
-
-                                {% elif application.status == "Interview" %}
-
-                                    <span class="badge bg-warning text-dark">
-
-                                        Interview
-
-                                    </span>
-
-                                {% elif application.status == "Assessment" %}
-
-                                    <span class="badge bg-info text-dark">
-
-                                        Assessment
-
-                                    </span>
-
-                                {% elif application.status == "Offer" %}
-
-                                    <span class="badge bg-success">
-
-                                        Offer
-
-                                    </span>
-
-                                {% elif application.status == "Accepted" %}
-
-                                    <span class="badge bg-success">
-
-                                        Accepted
-
-                                    </span>
-
-                                {% elif application.status == "Rejected" %}
-
-                                    <span class="badge bg-danger">
-
-                                        Rejected
-
-                                    </span>
-
-                                {% else %}
-
-                                    <span class="badge bg-secondary">
-
-                                        {{ application.status }}
-
-                                    </span>
-
-                                {% endif %}
-
-                            </td>
-
-                            <!-- Applied Date -->
-
-                            <td>
-
-                                {{ application.applied_date|date:"d M Y" }}
-
-                            </td>
-
-                            <!-- Action -->
-
-                            <td class="text-center">
-
-                                <a
-                                    href="{% url 'application_detail' application.pk %}"
-                                    class="btn btn-sm btn-outline-primary">
-
-                                    View
-
-                                </a>
-
-                            </td>
-
-                        </tr>
-
-                        {% empty %}
-
-                        <tr>
-
-                            <td colspan="5" class="text-center py-5">
-
-                                <h6 class="mb-2">
-
-                                    No applications found
-
-                                </h6>
-
-                                <p class="text-muted mb-3">
-
-                                    Start tracking your job applications.
-
-                                </p>
-
-                                <a
-                                    href="{% url 'application_create' %}"
-                                    class="btn btn-primary btn-sm">
-
-                                    Add Application
-
-                                </a>
-
-                            </td>
-
-                        </tr>
-
-                        {% endfor %}
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-        <!-- Right Sidebar -->
-
-<div class="col-lg-4">
-
-    <!-- Quick Actions -->
-    <div class="card shadow-sm border-0 mb-4">
-
-        <div class="card-header bg-white">
-
-            <h5 class="mb-0">
-
-                Quick Actions
-
-            </h5>
-
-        </div>
-
-        <div class="card-body d-grid gap-2">
-
-            <a
-                href="{% url 'application_create' %}"
-                class="btn btn-primary">
-
-                + Add Application
-
-            </a>
-
-            <a
-                href="{% url 'application_list' %}"
-                class="btn btn-outline-primary">
-
-                View All Applications
-
-            </a>
-
-            <a
-                href="{% url 'profile' %}"
-                class="btn btn-outline-secondary">
-
-                My Profile
-
-            </a>
-
-        </div>
-
-    </div>
-
-
-    <!-- Upcoming Interviews -->
-    <div class="card shadow-sm border-0 mb-4">
-
-        <div class="card-header bg-white">
-
-            <h5 class="mb-0">
-
-                Upcoming Interviews
-
-            </h5>
-
-        </div>
-
-        <div class="card-body">
-
-            {% for application in upcoming_interviews %}
-
-                <div class="mb-3">
-
-                    <div class="fw-semibold">
-
-                        {{ application.company }}
-
-                    </div>
-
-                    <small class="text-muted">
-
-                        {{ application.role }}
-
-                    </small>
-
-                    <br>
-
-                    <small class="text-primary">
-
-                        {{ application.interview_date|date:"d M Y, h:i A" }}
-
-                    </small>
-
-                </div>
-
-                {% if not forloop.last %}
-
-                    <hr>
-
+  </section>
+  <!-- END: AnalyticsChartsSection -->
+
+  <!-- BEGIN: BottomContentGrid -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6" data-purpose="bottom-layout-grid">
+    <!-- LEFT: Recent Applications Table (Span 2) -->
+    <section class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-card flex flex-col overflow-hidden" data-purpose="recent-applications-card">
+      <!-- Card Header -->
+      <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900 tracking-tight m-0">Recent Applications</h2>
+        <a class="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition no-underline" href="{% url 'application_list' %}">
+          View All
+        </a>
+      </div>
+      <!-- Table Container -->
+      <div class="overflow-x-auto flex-1">
+        <table class="w-full text-left border-collapse" id="recent-applications-table">
+          <thead>
+            <tr class="border-b border-slate-100 bg-slate-50/60 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <th class="py-3.5 px-6" scope="col">Company</th>
+              <th class="py-3.5 px-6" scope="col">Role</th>
+              <th class="py-3.5 px-6" scope="col">Status</th>
+              <th class="py-3.5 px-6" scope="col">Applied Date</th>
+              <th class="py-3.5 px-6 text-right" scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-sm">
+            {% for application in recent_applications %}
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <!-- Company Name & Location -->
+              <td class="py-4 px-6">
+                <div class="font-bold text-slate-900">{{ application.company }}</div>
+                {% if application.location %}
+                  <div class="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                      <path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                    </svg>
+                    <span>{{ application.location }}</span>
+                  </div>
                 {% endif %}
-
+              </td>
+              <!-- Role -->
+              <td class="py-4 px-6 text-slate-700 font-medium">
+                {{ application.role }}
+              </td>
+              <!-- Status Badge -->
+              <td class="py-4 px-6">
+                {% if application.status == "Applied" %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/70">
+                    <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                    Applied
+                  </span>
+                {% elif application.status == "Interview" %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/70">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                    Interview
+                  </span>
+                {% elif application.status == "Assessment" %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200/70">
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+                    Assessment
+                  </span>
+                {% elif application.status == "Offer" or application.status == "Accepted" %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    {{ application.status }}
+                  </span>
+                {% elif application.status == "Rejected" %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/70">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                    Rejected
+                  </span>
+                {% else %}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200/70">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                    {{ application.status }}
+                  </span>
+                {% endif %}
+              </td>
+              <!-- Applied Date -->
+              <td class="py-4 px-6 text-slate-600 font-medium">
+                {{ application.applied_date|date:"d M Y" }}
+              </td>
+              <!-- Actions -->
+              <td class="py-4 px-6 text-right">
+                <a href="{% url 'application_detail' application.pk %}" class="inline-flex items-center justify-center px-3.5 py-1.5 text-xs font-semibold text-blue-600 bg-transparent hover:bg-blue-50 border border-blue-200 rounded-lg transition no-underline">
+                  View
+                </a>
+              </td>
+            </tr>
             {% empty %}
-
-                <div class="text-center py-3">
-
-                    <p class="text-muted mb-0">
-
-                        No upcoming interviews.
-
-                    </p>
-
+            <tr>
+              <td colspan="5" class="text-center py-10">
+                <div class="text-slate-400">
+                  <svg class="w-10 h-10 mx-auto mb-2 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                  </svg>
+                  <p class="font-medium text-slate-700 mb-1">No applications found</p>
+                  <p class="text-xs text-slate-400 mb-3">Start tracking your job applications.</p>
+                  <a href="{% url 'application_create' %}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs no-underline">
+                    + Add Application
+                  </a>
                 </div>
-
+              </td>
+            </tr>
             {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
 
+    <!-- RIGHT: Side Column (Quick Actions, Interviews, Activity) -->
+    <div class="space-y-6">
+      <!-- BEGIN: QuickActionsCard -->
+      <section class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6" data-purpose="quick-actions-card">
+        <h2 class="text-base font-bold text-slate-900 tracking-tight mb-4 m-0">Quick Actions</h2>
+        <div class="space-y-3">
+          <a href="{% url 'application_create' %}" class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm shadow-sm hover:shadow transition no-underline">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M12 4v16m8-8H4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path>
+            </svg>
+            <span>+ Add Application</span>
+          </a>
+          <a href="{% url 'application_list' %}" class="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-blue-600 border border-blue-200 font-semibold text-sm transition no-underline">
+            View All Applications
+          </a>
+          <a href="{% url 'profile' %}" class="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-medium text-sm transition no-underline">
+            My Profile
+          </a>
         </div>
+      </section>
+      <!-- END: QuickActionsCard -->
 
+      <!-- BEGIN: UpcomingInterviewsCard -->
+      <section class="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden" data-purpose="upcoming-interviews-card">
+        <div class="px-6 py-4 border-b border-slate-100">
+          <h2 class="text-base font-bold text-slate-900 tracking-tight m-0">Upcoming Interviews</h2>
+        </div>
+        <div class="p-6">
+          {% for application in upcoming_interviews %}
+            <div class="space-y-1 {% if not forloop.last %}pb-3 mb-3 border-b border-slate-100{% endif %}">
+              <div class="font-semibold text-slate-900 text-sm">
+                {{ application.company }}
+              </div>
+              <div class="text-xs text-slate-500">
+                {{ application.role }}
+              </div>
+              <div class="text-xs font-medium text-blue-600">
+                {{ application.interview_date|date:"d M Y, h:i A" }}
+              </div>
+            </div>
+          {% empty %}
+            <div class="text-center py-2">
+              <div class="w-12 h-12 mx-auto rounded-full bg-slate-50 border border-slate-200/60 flex items-center justify-center text-slate-400 mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path>
+                </svg>
+              </div>
+              <p class="text-sm text-slate-500 font-medium mb-0">No upcoming interviews.</p>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      <!-- END: UpcomingInterviewsCard -->
+
+      <!-- BEGIN: RecentActivityCard -->
+      <section class="bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden" data-purpose="recent-activity-card">
+        <div class="px-6 py-4 border-b border-slate-100">
+          <h2 class="text-base font-bold text-slate-900 tracking-tight m-0">Recent Activity</h2>
+        </div>
+        <div class="p-6 space-y-4">
+          {% for application in recent_activity %}
+            <div class="flex items-start gap-3 {% if not forloop.last %}pb-3 border-b border-slate-100{% endif %}">
+              <!-- Activity Icon Indicator -->
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0 mt-0.5 border border-blue-100">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path d="M13 10V3L4 14h7v7l9-11h-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                </svg>
+              </div>
+              <!-- Activity Details -->
+              <div class="space-y-0.5">
+                <h3 class="text-sm font-bold text-slate-900 m-0">{{ application.company }}</h3>
+                <p class="text-xs text-slate-600 font-medium mb-0">{{ application.role }}</p>
+                <div class="text-xs text-slate-600">
+                  Status: <span class="font-semibold text-blue-600">{{ application.status }}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 pt-0.5 flex items-center gap-1 font-normal">
+                  <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+                  </svg>
+                  <span>Updated: {{ application.updated_at|date:"d M Y, h:i A" }}</span>
+                </div>
+              </div>
+            </div>
+          {% empty %}
+            <div class="text-center py-2 text-slate-400">
+              <p class="text-sm text-slate-500 mb-0">No recent activity found.</p>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+      <!-- END: RecentActivityCard -->
     </div>
-
-
-    <!-- Recent Activity -->
-    <div class="card shadow-sm border-0">
-
-        <div class="card-header bg-white">
-
-            <h5 class="mb-0">
-
-                Recent Activity
-
-            </h5>
-
-        </div>
-
-        <div class="card-body p-0">
-
-            <ul class="list-group list-group-flush">
-
-                {% for application in recent_activity %}
-
-                    <li class="list-group-item">
-
-                        <div class="fw-semibold">
-
-                            {{ application.company }}
-
-                        </div>
-
-                        <small class="text-muted">
-
-                            {{ application.role }}
-
-                        </small>
-
-                        <br>
-
-                        <small>
-
-                            Status:
-
-                            <strong>
-
-                                {{ application.status }}
-
-                            </strong>
-
-                        </small>
-
-                        <br>
-
-                        <small class="text-muted">
-
-                            Updated:
-
-                            {{ application.updated_at|date:"d M Y, h:i A" }}
-
-                        </small>
-
-                    </li>
-
-                {% empty %}
-
-                    <li class="list-group-item text-center py-4 text-muted">
-
-                        No recent activity found.
-
-                    </li>
-
-                {% endfor %}
-
-            </ul>
-
-        </div>
-
-    </div>
+  </div>
+  <!-- END: BottomContentGrid -->
 
 </div>
 
-</div>
-</div>
-
+<!-- Scripts for interactive Chart.js rendering -->
 <script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const labels = {{ chart_labels|safe }};
+    const values = {{ chart_values|safe }};
 
-const labels = {{ chart_labels|safe }};
-const values = {{ chart_values|safe }};
+    if (!labels || labels.length === 0) return;
 
-// =========================
-// Pie Chart
-// =========================
+    // Chart colors palette matching the modern UI
+    const colorMap = {
+      "Applied": "#0284c7",
+      "Interview": "#f59e0b",
+      "Offer": "#10b981",
+      "Accepted": "#0d9488",
+      "Rejected": "#f43f5e",
+      "Assessment": "#38bdf8",
+      "Shortlisted": "#6366f1",
+      "HR Round": "#8b5cf6",
+      "Technical Round": "#ec4899",
+      "Withdrawn": "#94a3b8"
+    };
 
-const pieChart = document.getElementById("pieChart");
+    const backgroundColors = labels.map(label => colorMap[label] || "#3b82f6");
 
-if (pieChart) {
-
-    new Chart(pieChart, {
-
-        type: "pie",
-
+    // =========================
+    // Pie / Donut Chart
+    // =========================
+    const pieCanvas = document.getElementById("pieChart");
+    if (pieCanvas) {
+      new Chart(pieCanvas, {
+        type: "doughnut",
         data: {
-
-            labels: labels,
-
-            datasets: [{
-
-                data: values,
-
-                backgroundColor: [
-                    "#0d6efd",
-                    "#ffc107",
-                    "#198754",
-                    "#dc3545",
-                    "#20c997",
-                    "#6f42c1",
-                    "#fd7e14",
-                    "#6c757d"
-                ]
-
-            }]
-
+          labels: labels,
+          datasets: [{
+            data: values,
+            backgroundColor: backgroundColors,
+            borderWidth: 2,
+            borderColor: "#ffffff",
+            hoverOffset: 4
+          }]
         },
-
         options: {
-
-            responsive: true,
-
-            plugins: {
-
-                legend: {
-
-                    position: "bottom"
-
-                }
-
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                usePointStyle: true,
+                pointStyle: 'circle',
+                boxWidth: 8,
+                padding: 16,
+                font: {
+                  family: "'Plus Jakarta Sans', Inter, sans-serif",
+                  size: 12,
+                  weight: '500'
+                },
+                color: '#475569'
+              }
             }
-
+          }
         }
+      });
+    }
 
-    });
-
-}
-
-
-// =========================
-// Bar Chart
-// =========================
-
-const barChart = document.getElementById("barChart");
-
-if (barChart) {
-
-    new Chart(barChart, {
-
+    // =========================
+    // Bar Chart
+    // =========================
+    const barCanvas = document.getElementById("barChart");
+    if (barCanvas) {
+      new Chart(barCanvas, {
         type: "bar",
-
         data: {
-
-            labels: labels,
-
-            datasets: [{
-
-                label: "Applications",
-
-                data: values,
-
-                backgroundColor: "#0d6efd"
-
-            }]
-
+          labels: labels,
+          datasets: [{
+            label: "Applications",
+            data: values,
+            backgroundColor: backgroundColors,
+            borderRadius: 6,
+            maxBarThickness: 42
+          }]
         },
-
         options: {
-
-            responsive: true,
-
-            scales: {
-
-                y: {
-
-                    beginAtZero: true,
-
-                    ticks: {
-
-                        precision: 0
-
-                    }
-
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                precision: 0,
+                color: '#94a3b8',
+                font: {
+                  family: "'Plus Jakarta Sans', Inter, sans-serif",
+                  size: 11
                 }
-
+              },
+              grid: {
+                color: '#f1f5f9'
+              },
+              border: {
+                dash: [4, 4]
+              }
             },
-
-            plugins: {
-
-                legend: {
-
-                    display: false
-
+            x: {
+              ticks: {
+                color: '#64748b',
+                font: {
+                  family: "'Plus Jakarta Sans', Inter, sans-serif",
+                  size: 12,
+                  weight: '500'
                 }
-
+              },
+              grid: {
+                display: false
+              }
             }
-
+          },
+          plugins: {
+            legend: {
+              display: false
+            }
+          }
         }
-
-    });
-
-}
-
+      });
+    }
+  });
 </script>
-
 {% endblock %}

@@ -1,308 +1,531 @@
 {% extends "base.html" %}
 
-{% block title %}Profile{% endblock %}
+{% block title %}My Profile{% endblock %}
+
+{% block extra_css %}
+<!-- Material Symbols Icons -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+
+<style>
+  #profile-page-root {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+  }
+  .form-control-styled:focus,
+  .form-select-styled:focus {
+    outline: none !important;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.3) !important;
+    border-color: #2563eb !important;
+    background-color: #ffffff !important;
+  }
+  .form-control-styled:hover {
+    border-color: #94a3b8 !important;
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-
-<div class="container py-5">
-
-    <div class="row justify-content-center">
-
-        <div class="col-lg-10">
-
-            <div class="card shadow border-0">
-
-                <div class="card-header bg-primary text-white">
-
-                    <h3 class="mb-0">
-
-                        My Profile
-
-                    </h3>
-
-                </div>
-
-                <div class="card-body">
-
-                    <form method="post" enctype="multipart/form-data">
-
-                        {% csrf_token %}
-
-                        <div class="row">
-
-                            <!-- Profile Picture -->
-
-                            <div class="col-md-4 text-center mb-4">
-
-                                {% if user.profile.profile_picture %}
-
-                                    <img
-                                        src="{{ user.profile.profile_picture.url }}"
-                                        class="img-fluid rounded-circle border shadow"
-                                        style="width:180px;height:180px;object-fit:cover;">
-
-                                {% else %}
-
-                                    <img
-                                        src="https://via.placeholder.com/180"
-                                        class="img-fluid rounded-circle border shadow">
-
-                                {% endif %}
-
-                                <div class="mt-3">
-
-                                    {{ form.profile_picture.label_tag }}
-
-                                    {{ form.profile_picture }}
-
-                                </div>
-
-                            </div>
-
-                            <!-- Profile Details -->
-
-                            <div class="col-md-8">
-
-                                <div class="mb-3">
-
-                                    <label class="form-label">
-
-                                        Username
-
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        class="form-control"
-                                        value="{{ user.username }}"
-                                        readonly>
-
-                                </div>
-
-                                <div class="mb-3">
-
-                                    <label class="form-label">
-
-                                        Email
-
-                                    </label>
-
-                                    <input
-                                        type="email"
-                                        class="form-control"
-                                        value="{{ user.email }}"
-                                        readonly>
-
-                                </div>
-
-                                <div class="mb-3">
-
-                                    {{ form.phone_number.label_tag }}
-
-                                    {{ form.phone_number }}
-
-                                </div>
-
-                                <div class="mb-3">
-
-                                    {{ form.date_of_birth.label_tag }}
-
-                                    {{ form.date_of_birth }}
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                        <div class="mb-3">
-
-                            {{ form.address.label_tag }}
-
-                            {{ form.address }}
-
-                        </div>
-
-                        <div class="row">
-
-                            <div class="col-md-4 mb-3">
-
-                                {{ form.linkedin.label_tag }}
-
-                                {{ form.linkedin }}
-
-                            </div>
-
-                            <div class="col-md-4 mb-3">
-
-                                {{ form.github.label_tag }}
-
-                                {{ form.github }}
-
-                            </div>
-
-                            <div class="col-md-4 mb-3">
-
-                                {{ form.portfolio.label_tag }}
-
-                                {{ form.portfolio }}
-
-                            </div>
-
-                        </div>
-
-                        <div class="mb-4">
-
-                            {{ form.bio.label_tag }}
-
-                            {{ form.bio }}
-
-                        </div>
-
-                        <button
-                            type="submit"
-                            class="btn btn-primary">
-
-                            Save Profile
-
-                        </button>
-
-                    </form>
-
-                </div>
-
+<div id="profile-page-root" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8 text-slate-800">
+
+  <!-- Header Section -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2">
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-2.5">
+        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 m-0">My Profile</h1>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Candidate Profile
+        </span>
+      </div>
+      <p class="text-sm text-slate-500 font-normal m-0">
+        Manage your personal information, professional links, and track your overall job application performance.
+      </p>
+    </div>
+
+    <div class="flex items-center self-start md:self-auto gap-2 bg-white border border-slate-200/80 px-4 py-2 rounded-full shadow-sm">
+      <span class="relative flex h-2.5 w-2.5">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+      </span>
+      <span class="text-xs font-medium text-slate-600">Candidate Account:</span>
+      <span class="text-xs font-bold text-emerald-600 uppercase tracking-wider">Active</span>
+    </div>
+  </div>
+
+  <!-- KPI Metrics Bar (6 Cards matching Dashboard & Reference) -->
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+    <!-- 1. Total Applications -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-blue-600"></div>
+      <div class="flex items-center justify-between text-slate-400 mb-1">
+        <span class="text-[11px] font-semibold tracking-wider uppercase group-hover:text-blue-600 transition-colors">Total Apps</span>
+        <span class="material-symbols-outlined text-[16px] text-blue-600">folder_open</span>
+      </div>
+      <div class="flex items-baseline justify-between mt-1">
+        <span class="text-2xl sm:text-3xl font-extrabold text-blue-600 tracking-tight">{{ total_applications|default:0 }}</span>
+        <span class="text-xs font-medium text-slate-400">Total</span>
+      </div>
+    </div>
+
+    <!-- 2. Applied -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-sky-500"></div>
+      <div class="flex items-center justify-between text-slate-400 mb-1">
+        <span class="text-[11px] font-semibold tracking-wider uppercase group-hover:text-sky-500 transition-colors">Applied</span>
+        <span class="material-symbols-outlined text-[16px] text-sky-500">send</span>
+      </div>
+      <div class="flex items-baseline justify-between mt-1">
+        <span class="text-2xl sm:text-3xl font-extrabold text-sky-500 tracking-tight">{{ applied_count|default:0 }}</span>
+        <span class="text-xs font-medium text-slate-400">In review</span>
+      </div>
+    </div>
+
+    <!-- 3. Interview -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-amber-500"></div>
+      <div class="flex items-center justify-between text-slate-400 mb-1">
+        <span class="text-[11px] font-semibold tracking-wider uppercase group-hover:text-amber-500 transition-colors">Interview</span>
+        <span class="material-symbols-outlined text-[16px] text-amber-500">videocam</span>
+      </div>
+      <div class="flex items-baseline justify-between mt-1">
+        <span class="text-2xl sm:text-3xl font-extrabold text-amber-500 tracking-tight">{{ interview_count|default:0 }}</span>
+        <span class="text-xs font-medium text-slate-400">Scheduled</span>
+      </div>
+    </div>
+
+    <!-- 4. Offer -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-emerald-500"></div>
+      <div class="flex items-center justify-between text-slate-400 mb-1">
+        <span class="text-[11px] font-semibold tracking-wider uppercase group-hover:text-emerald-500 transition-colors">Offer</span>
+        <span class="material-symbols-outlined text-[16px] text-emerald-500">military_tech</span>
+      </div>
+      <div class="flex items-baseline justify-between mt-1">
+        <span class="text-2xl sm:text-3xl font-extrabold text-emerald-500 tracking-tight">{{ offer_count|default:0 }}</span>
+        <span class="text-xs font-medium text-emerald-600 font-semibold">Targeting</span>
+      </div>
+    </div>
+
+    <!-- 5. Accepted -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-teal-500"></div>
+      <div class="flex items-center justify-between text-slate-400 mb-1">
+        <span class="text-[11px] font-semibold tracking-wider uppercase group-hover:text-teal-500 transition-colors">Accepted</span>
+        <span class="material-symbols-outlined text-[16px] text-teal-600">task_alt</span>
+      </div>
+      <div class="flex items-baseline justify-between mt-1">
+        <span class="text-2xl sm:text-3xl font-extrabold text-teal-600 tracking-tight">{{ accepted_count|default:0 }}</span>
+        <span class="text-xs font-medium text-slate-400">Closed</span>
+      </div>
+    </div>
+
+    <!-- 6. Rejected -->
+    <div class="bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs hover:shadow-card transition-all flex flex-col justify-between group relative overflow-hidden">
+      <div class="absolute top-0 inset-x-0 h-1 bg-rose-500"></div>
+      <div class="flex items-center justify-between text-slate-400 mb-1">
+        <span class="text-[11px] font-semibold tracking-wider uppercase group-hover:text-rose-500 transition-colors">Rejected</span>
+        <span class="material-symbols-outlined text-[16px] text-rose-500">cancel</span>
+      </div>
+      <div class="flex items-baseline justify-between mt-1">
+        <span class="text-2xl sm:text-3xl font-extrabold text-rose-500 tracking-tight">{{ rejected_count|default:0 }}</span>
+        <span class="text-xs font-medium text-slate-400">Declined</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Profile Workspace (2-Column Grid) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+    <!-- Left Column: Identity & Photo Card -->
+    <div class="lg:col-span-4 flex flex-col gap-6">
+
+      <!-- Profile Picture & Quick Bio Card -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-card flex flex-col items-center text-center relative overflow-hidden">
+        <div class="w-full h-24 bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 rounded-xl absolute top-0 left-0 right-0 z-0"></div>
+
+        <!-- Avatar Preview -->
+        <div class="relative z-10 mt-6 mb-4">
+          <div class="w-24 h-24 rounded-full bg-white p-1 shadow-md border-2 border-white">
+            <div class="w-full h-full rounded-full bg-blue-600 text-white flex items-center justify-center text-2xl font-bold tracking-tight overflow-hidden">
+              {% if user.profile.profile_picture %}
+                <img class="w-full h-full object-cover" id="avatarImage" src="{{ user.profile.profile_picture.url }}" alt="{{ user.username }} Avatar"/>
+              {% else %}
+                <span id="avatarPlaceholder" class="uppercase text-white">{{ user.username|slice:":1" }}</span>
+                <img class="w-full h-full object-cover hidden" id="avatarImage" src="" alt="Avatar Preview"/>
+              {% endif %}
             </div>
-
-            <!-- Statistics -->
-
-            <div class="row mt-5">
-
-                <div class="col-md-4 mb-3">
-
-                    <div class="card shadow-sm text-center">
-
-                        <div class="card-body">
-
-                            <h6>Total Applications</h6>
-
-                            <h2 class="text-primary">
-
-                                {{ total_applications }}
-
-                            </h2>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-4 mb-3">
-
-                    <div class="card shadow-sm text-center">
-
-                        <div class="card-body">
-
-                            <h6>Applied</h6>
-
-                            <h2 class="text-info">
-
-                                {{ applied_count }}
-
-                            </h2>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-4 mb-3">
-
-                    <div class="card shadow-sm text-center">
-
-                        <div class="card-body">
-
-                            <h6>Interview</h6>
-
-                            <h2 class="text-warning">
-
-                                {{ interview_count }}
-
-                            </h2>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-4 mb-3">
-
-                    <div class="card shadow-sm text-center">
-
-                        <div class="card-body">
-
-                            <h6>Offer</h6>
-
-                            <h2 class="text-success">
-
-                                {{ offer_count }}
-
-                            </h2>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-4 mb-3">
-
-                    <div class="card shadow-sm text-center">
-
-                        <div class="card-body">
-
-                            <h6>Accepted</h6>
-
-                            <h2 class="text-success">
-
-                                {{ accepted_count }}
-
-                            </h2>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-4 mb-3">
-
-                    <div class="card shadow-sm text-center">
-
-                        <div class="card-body">
-
-                            <h6>Rejected</h6>
-
-                            <h2 class="text-danger">
-
-                                {{ rejected_count }}
-
-                            </h2>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            </div>
-
+          </div>
+          <button class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-blue-600 text-white shadow-md flex items-center justify-center hover:bg-blue-700 transition-colors border-2 border-white cursor-pointer"
+                  onclick="document.getElementById('avatarFileInput').click()"
+                  title="Change Avatar"
+                  type="button">
+            <span class="material-symbols-outlined text-[16px]">photo_camera</span>
+          </button>
         </div>
+
+        <h2 class="text-lg font-bold text-slate-900 tracking-tight m-0">
+          {% if user.first_name or user.last_name %}
+            {{ user.first_name }} {{ user.last_name }}
+          {% else %}
+            {{ user.username }}
+          {% endif %}
+        </h2>
+        <p class="text-xs font-semibold text-blue-600 mt-0.5 m-0">@{{ user.username }}</p>
+
+        {% if user.profile.address %}
+          <div class="flex items-center gap-1 text-slate-500 text-xs mt-2">
+            <span class="material-symbols-outlined text-[16px] text-slate-400">location_on</span>
+            <span class="truncate max-w-[220px]">{{ user.profile.address }}</span>
+          </div>
+        {% endif %}
+
+        <!-- Quick Stats Pills -->
+        <div class="w-full grid grid-cols-2 gap-2 my-5 py-3 bg-slate-50 border border-slate-100 rounded-xl">
+          <div class="flex flex-col items-center">
+            <span class="text-lg font-extrabold text-slate-900">{{ total_applications|default:0 }}</span>
+            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Applications</span>
+          </div>
+          <div class="flex flex-col items-center">
+            <span class="text-lg font-extrabold text-emerald-600">{{ interview_count|default:0 }}</span>
+            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Interviews</span>
+          </div>
+        </div>
+
+        <!-- Upload Action helper -->
+        <div class="w-full flex flex-col gap-1 text-left">
+          <span class="text-xs font-semibold text-slate-700 mb-1">Update Profile Photo</span>
+          <div class="flex items-center gap-2">
+            <button class="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer border-0"
+                    onclick="document.getElementById('avatarFileInput').click()"
+                    type="button">
+              <span class="material-symbols-outlined text-[16px]">upload</span>
+              Upload Photo
+            </button>
+            <a href="{% url 'password_change' %}"
+               class="flex items-center justify-center gap-1 py-2 px-3 rounded-xl border border-blue-200 text-blue-600 hover:bg-blue-50 text-xs font-semibold transition-colors no-underline">
+              <span class="material-symbols-outlined text-[16px]">key</span>
+              Password
+            </a>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1 mb-0">Accepts PNG, JPG or WEBP up to 5MB.</p>
+        </div>
+      </div>
+
+      <!-- Quick Platform Links Card -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-card">
+        <div class="flex items-center justify-between mb-4">
+          <span class="text-sm font-bold text-slate-900 m-0">Connected Profiles</span>
+          <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-semibold">Active</span>
+        </div>
+        <div class="space-y-3">
+          {% if user.profile.linkedin %}
+            <a href="{{ user.profile.linkedin }}" target="_blank" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 text-xs font-medium transition no-underline border border-slate-100">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px] text-blue-600">share</span>
+                <span>LinkedIn</span>
+              </div>
+              <span class="material-symbols-outlined text-[16px] text-slate-400">open_in_new</span>
+            </a>
+          {% endif %}
+
+          {% if user.profile.github %}
+            <a href="{{ user.profile.github }}" target="_blank" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition no-underline border border-slate-100">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px] text-slate-900">code</span>
+                <span>GitHub</span>
+              </div>
+              <span class="material-symbols-outlined text-[16px] text-slate-400">open_in_new</span>
+            </a>
+          {% endif %}
+
+          {% if user.profile.portfolio %}
+            <a href="{{ user.profile.portfolio }}" target="_blank" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-xs font-medium transition no-underline border border-slate-100">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px] text-emerald-600">language</span>
+                <span>Portfolio</span>
+              </div>
+              <span class="material-symbols-outlined text-[16px] text-slate-400">open_in_new</span>
+            </a>
+          {% endif %}
+
+          {% if not user.profile.linkedin and not user.profile.github and not user.profile.portfolio %}
+            <p class="text-xs text-slate-400 text-center py-2 m-0">No links connected yet. Add them in the form!</p>
+          {% endif %}
+        </div>
+      </div>
 
     </div>
 
+    <!-- Right Column: Profile Form Details -->
+    <div class="lg:col-span-8 flex flex-col gap-6">
+
+      <form method="post" enctype="multipart/form-data" class="flex flex-col gap-6" id="profileForm">
+        {% csrf_token %}
+
+        <!-- Hidden File Input for Avatar connected to the photo camera button -->
+        <input accept="image/png, image/jpeg, image/webp"
+               class="hidden"
+               id="avatarFileInput"
+               name="{{ form.profile_picture.html_name }}"
+               onchange="previewAvatar(event)"
+               type="file"/>
+
+        <!-- Personal Information Section -->
+        <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-card">
+          <div class="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+              <span class="material-symbols-outlined text-[22px]">badge</span>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 m-0">Personal Details</h3>
+              <p class="text-xs text-slate-500 mt-0.5 m-0">Update your primary identity and communication contact points.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Username (Readonly) -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700">Username</label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-[18px] text-slate-400">alternate_email</span>
+                <input class="w-full pl-10 pr-3.5 py-2.5 bg-slate-100/80 border border-slate-200 rounded-xl text-slate-600 text-sm font-medium cursor-not-allowed"
+                       readonly
+                       type="text"
+                       value="{{ user.username }}"/>
+              </div>
+            </div>
+
+            <!-- Email (Readonly) -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700">Email Address</label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-[18px] text-slate-400">mail</span>
+                <input class="w-full pl-10 pr-3.5 py-2.5 bg-slate-100/80 border border-slate-200 rounded-xl text-slate-600 text-sm font-medium cursor-not-allowed"
+                       readonly
+                       type="email"
+                       value="{{ user.email }}"/>
+              </div>
+            </div>
+
+            <!-- Phone Number -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.phone_number.id_for_label }}">
+                Phone Number
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-[18px] text-slate-400">call</span>
+                <input class="form-control-styled w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition"
+                       id="{{ form.phone_number.id_for_label }}"
+                       name="{{ form.phone_number.html_name }}"
+                       placeholder="+91 98765 43210"
+                       type="text"
+                       value="{{ form.phone_number.value|default_if_none:'' }}"/>
+              </div>
+              {% if form.phone_number.errors %}
+                <p class="text-rose-500 text-xs mt-1 mb-0">{{ form.phone_number.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Date of Birth -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.date_of_birth.id_for_label }}">
+                Date of Birth
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-[18px] text-slate-400">calendar_today</span>
+                <input class="form-control-styled w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition"
+                       id="{{ form.date_of_birth.id_for_label }}"
+                       name="{{ form.date_of_birth.html_name }}"
+                       type="date"
+                       value="{{ form.date_of_birth.value|date:'Y-m-d'|default:form.date_of_birth.value|default_if_none:'' }}"/>
+              </div>
+              {% if form.date_of_birth.errors %}
+                <p class="text-rose-500 text-xs mt-1 mb-0">{{ form.date_of_birth.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Address (Full Width) -->
+            <div class="flex flex-col gap-1.5 md:col-span-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.address.id_for_label }}">
+                Mailing Address / Primary Location
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 top-3 text-[18px] text-slate-400">location_on</span>
+                <textarea class="form-control-styled w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition resize-y"
+                          id="{{ form.address.id_for_label }}"
+                          name="{{ form.address.html_name }}"
+                          placeholder="e.g. 124 Tech Park Road, Bhilad, Gujarat"
+                          rows="2">{{ form.address.value|default_if_none:'' }}</textarea>
+              </div>
+              {% if form.address.errors %}
+                <p class="text-rose-500 text-xs mt-1 mb-0">{{ form.address.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Professional Links Section -->
+        <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-card">
+          <div class="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+              <span class="material-symbols-outlined text-[22px]">link</span>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 m-0">Professional Links &amp; Profiles</h3>
+              <p class="text-xs text-slate-500 mt-0.5 m-0">Connect your online codebases, professional network, and personal portfolio.</p>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <!-- LinkedIn -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.linkedin.id_for_label }}">
+                LinkedIn Profile
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-[18px] text-slate-400">share</span>
+                <input class="form-control-styled w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition"
+                       id="{{ form.linkedin.id_for_label }}"
+                       name="{{ form.linkedin.html_name }}"
+                       placeholder="https://linkedin.com/in/username"
+                       type="url"
+                       value="{{ form.linkedin.value|default_if_none:'' }}"/>
+              </div>
+              {% if form.linkedin.errors %}
+                <p class="text-rose-500 text-xs mt-1 mb-0">{{ form.linkedin.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- GitHub -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.github.id_for_label }}">
+                GitHub Profile
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-[18px] text-slate-400">code</span>
+                <input class="form-control-styled w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition"
+                       id="{{ form.github.id_for_label }}"
+                       name="{{ form.github.html_name }}"
+                       placeholder="https://github.com/username"
+                       type="url"
+                       value="{{ form.github.value|default_if_none:'' }}"/>
+              </div>
+              {% if form.github.errors %}
+                <p class="text-rose-500 text-xs mt-1 mb-0">{{ form.github.errors.0 }}</p>
+              {% endif %}
+            </div>
+
+            <!-- Portfolio -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.portfolio.id_for_label }}">
+                Portfolio Website
+              </label>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined absolute left-3 text-[18px] text-slate-400">language</span>
+                <input class="form-control-styled w-full pl-10 pr-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition"
+                       id="{{ form.portfolio.id_for_label }}"
+                       name="{{ form.portfolio.html_name }}"
+                       placeholder="https://yourportfolio.com"
+                       type="url"
+                       value="{{ form.portfolio.value|default_if_none:'' }}"/>
+              </div>
+              {% if form.portfolio.errors %}
+                <p class="text-rose-500 text-xs mt-1 mb-0">{{ form.portfolio.errors.0 }}</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Professional Bio Section -->
+        <div class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-card">
+          <div class="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100">
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+              <span class="material-symbols-outlined text-[22px]">description</span>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 m-0">About &amp; Executive Bio</h3>
+              <p class="text-xs text-slate-500 mt-0.5 m-0">Provide a concise overview used during automated application cover note generations.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <textarea class="form-control-styled w-full p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition resize-y"
+                      id="profileBio"
+                      maxlength="500"
+                      name="{{ form.bio.html_name }}"
+                      oninput="updateCharCount(this)"
+                      placeholder="Passionate software engineer focused on building robust web applications and tracking opportunities..."
+                      rows="4">{{ form.bio.value|default_if_none:'' }}</textarea>
+            <div class="flex items-center justify-between text-xs text-slate-400 mt-1">
+              <span>Keep it under 3-4 sentences for recruiter scan-ability.</span>
+              <span class="font-semibold text-slate-500" id="charCounter">0 / 500 characters</span>
+            </div>
+            {% if form.bio.errors %}
+              <p class="text-rose-500 text-xs mt-1 mb-0">{{ form.bio.errors.0 }}</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Form Actions Footer -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+          <div class="flex items-center gap-1.5 text-slate-400 text-xs">
+            <span class="material-symbols-outlined text-[16px]">schedule</span>
+            <span>Profile syncing active</span>
+          </div>
+          <div class="flex items-center gap-3 w-full sm:w-auto">
+            <a href="{% url 'dashboard' %}"
+               class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition text-center no-underline">
+              Cancel
+            </a>
+            <button class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-8 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-semibold shadow-md hover:shadow-lg shadow-blue-500/25 transition-all duration-150 border-0 cursor-pointer"
+                    id="saveButton"
+                    type="submit">
+              <span class="material-symbols-outlined text-[18px]">check_circle</span>
+              <span>Save Profile</span>
+            </button>
+          </div>
+        </div>
+
+      </form>
+
+    </div>
+
+  </div>
+
 </div>
 
+<!-- Interactive Avatar & Counter Scripts -->
+<script>
+  function updateCharCount(textarea) {
+    const counter = document.getElementById('charCounter');
+    if (counter && textarea) {
+      counter.textContent = `${textarea.value.length} / 500 characters`;
+    }
+  }
+
+  function previewAvatar(event) {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = document.getElementById('avatarImage');
+        const placeholder = document.getElementById('avatarPlaceholder');
+        if (img) {
+          img.src = e.target.result;
+          img.classList.remove('hidden');
+        }
+        if (placeholder) {
+          placeholder.classList.add('hidden');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    const bio = document.getElementById('profileBio');
+    if (bio) {
+      updateCharCount(bio);
+    }
+  });
+</script>
 {% endblock %}

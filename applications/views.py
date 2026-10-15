@@ -1,7 +1,9 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Q
-from django.shortcuts import redirect
+from django.http import FileResponse, Http404
+from django.shortcuts import redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.views.generic import (
     TemplateView,
@@ -11,9 +13,11 @@ from django.views.generic import (
     UpdateView,
     DeleteView,
 )
+import os
 
 from .forms import JobApplicationForm
 from .models import JobApplication
+
 
 # Landing Page
 class LandingPageView(TemplateView):
@@ -24,6 +28,7 @@ class LandingPageView(TemplateView):
             return redirect("dashboard")
 
         return super().dispatch(request, *args, **kwargs)
+
 
 # Dashboard
 
@@ -37,12 +42,28 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             user=self.request.user
         )
 
-        context["total_applications"] = applications.count()
-        context["applied_count"] = applications.filter(status="Applied").count()
-        context["interview_count"] = applications.filter(status="Interview").count()
-        context["offer_count"] = applications.filter(status="Offer").count()
-        context["accepted_count"] = applications.filter(status="Accepted").count()
-        context["rejected_count"] = applications.filter(status="Rejected").count()
+        # Single query for all status counts via conditional aggregation
+        STATUS_LIST = [
+            "Applied", "Viewed", "Shortlisted", "Assessment",
+            "Interview", "HR Round", "Technical Round",
+            "Offer", "Accepted", "Rejected", "Withdrawn",
+        ]
+        counts = applications.aggregate(
+            total=Count("id"),
+            **{
+                f"{status.lower().replace(' ', '_')}_count": Count(
+                    "id", filter=Q(status=status)
+                )
+                for status in STATUS_LIST
+            }
+        )
+
+        context["total_applications"] = counts["total"]
+        context["applied_count"] = counts["applied_count"]
+        context["interview_count"] = counts["interview_count"]
+        context["offer_count"] = counts["offer_count"]
+        context["accepted_count"] = counts["accepted_count"]
+        context["rejected_count"] = counts["rejected_count"]
 
         context["recent_applications"] = applications.order_by(
             "-created_at"
@@ -199,7 +220,6 @@ class ApplicationUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_valid(form)
 
 
-
 # Delete Application
 
 
@@ -222,3 +242,24 @@ class ApplicationDeleteView(LoginRequiredMixin, DeleteView):
         )
 
         return super().form_valid(form)
+
+
+# Resume Download View
+
+@login_required
+def resume_download_view(request, pk):
+    """Serve a user's resume file securely, only to the authenticated owner."""
+    application = get_object_or_404(JobApplication, pk=pk, user=request.user)
+    if not application.resume:
+        raise Http404("No resume uploaded for this application.")
+    # Stream the file; basename prevents path info leakage in Content-Disposition.
+    filename = os.path.basename(application.resume.name)
+    # Force a safe, browser-neutral Content-Type regardless of file extension so
+    # that a maliciously renamed file (e.g. .html → .pdf) is never rendered inline.
+    response = FileResponse(
+        application.resume.open("rb"),
+        as_attachment=True,
+        content_type="application/octet-stream",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response

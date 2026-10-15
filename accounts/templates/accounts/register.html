@@ -1,125 +1,267 @@
 {% extends "base.html" %}
 
-{% block title %}Register{% endblock %}
+{% block title %}Create Account{% endblock %}
+
+{% block extra_css %}
+<style>
+  .sphere-gradient {
+    background: radial-gradient(circle at 35% 30%, #60a5fa 0%, #2563eb 45%, #1d4ed8 75%, #0f2b82 100%);
+  }
+  .sphere-ambient {
+    background: radial-gradient(circle at 40% 35%, #93c5fd 0%, #3b82f6 50%, #1e40af 100%);
+  }
+  .shadow-card {
+    box-shadow: 0 15px 35px -10px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(226, 232, 240, 0.8);
+  }
+  .shadow-glow {
+    box-shadow: 0 8px 20px -3px rgba(37, 99, 235, 0.35);
+  }
+  .pulse {
+    animation: pulse-dot 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .4; }
+  }
+</style>
+{% endblock %}
 
 {% block content %}
+<div class="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-slate-50/70">
 
-<div class="container py-5">
+  <!-- Main Register Card -->
+  <div class="w-full max-w-4xl bg-white rounded-2xl shadow-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 border border-slate-200/80">
 
-    <div class="row justify-content-center">
+    <!-- LEFT: Brand Hero Panel -->
+    <section class="lg:col-span-5 relative p-6 sm:p-8 lg:p-10 flex flex-col justify-between text-white overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-900">
+      
+      <!-- Decorative Ambient Spheres (Sized moderately & non-interfering) -->
+      <div aria-hidden="true" class="absolute -top-12 -right-12 w-44 h-44 rounded-full sphere-gradient opacity-85 pointer-events-none transform -rotate-12"></div>
+      <div aria-hidden="true" class="absolute -bottom-12 -left-10 w-48 h-48 rounded-full sphere-ambient opacity-75 pointer-events-none"></div>
 
-        <div class="col-lg-7">
+      <!-- Header Brand -->
+      <div class="relative z-10 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-xs">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
+            <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
+            <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
+            <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>
+          </svg>
+        </div>
+        <div>
+          <span class="font-bold tracking-tight text-base leading-none block">Job Tracker</span>
+          <span class="text-[11px] text-blue-200/80 font-medium">Career Command Center</span>
+        </div>
+      </div>
 
-            <div class="card shadow border-0">
+      <!-- Middle Content -->
+      <div class="relative z-10 my-6 sm:my-8">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/15 backdrop-blur-xs border border-white/20 text-blue-100 mb-3">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse"></span>
+          Version 2.4 Live
+        </span>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2 leading-tight">
+          Join Us Today 🚀
+        </h1>
+        <p class="text-blue-100/90 text-xs sm:text-sm leading-relaxed max-w-sm mb-0">
+          Create your free candidate account to track applications, organize interview rounds, and monitor progress.
+        </p>
+      </div>
 
-                <div class="card-header bg-success text-white text-center">
-                    <h3 class="mb-0">Create Account</h3>
-                </div>
+      <!-- Bottom Links -->
+      <div class="relative z-10 pt-3 flex items-center gap-3 text-[11px] tracking-wider text-blue-200/80 font-semibold uppercase">
+        <a class="hover:text-white transition-colors no-underline text-inherit" href="{% url 'login' %}">Sign In</a>
+        <span class="opacity-40">•</span>
+        <a class="hover:text-white transition-colors no-underline text-inherit" href="{% url 'landing' %}">Explore Features</a>
+      </div>
+    </section>
 
-                <div class="card-body p-4">
+    <!-- RIGHT: Register Form Section -->
+    <section class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center bg-white">
+      <div class="max-w-md w-full mx-auto">
 
-                    <form method="post" novalidate>
-
-                        {% csrf_token %}
-
-                        {% if form.errors %}
-                        <div class="alert alert-danger">
-                            <strong>Please correct the following errors:</strong>
-                            <ul class="mb-0 mt-2">
-                                {% for field in form %}
-                                    {% for error in field.errors %}
-                                        <li><strong>{{ field.label }}:</strong> {{ error }}</li>
-                                    {% endfor %}
-                                {% endfor %}
-
-                                {% for error in form.non_field_errors %}
-                                    <li>{{ error }}</li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                        {% endif %}
-
-                        <div class="row">
-
-                            <div class="col-md-6 mb-3">
-                                <label for="{{ form.first_name.id_for_label }}" class="form-label">
-                                    First Name
-                                </label>
-
-                                {{ form.first_name }}
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label for="{{ form.last_name.id_for_label }}" class="form-label">
-                                    Last Name
-                                </label>
-
-                                {{ form.last_name }}
-                            </div>
-
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="{{ form.username.id_for_label }}" class="form-label">
-                                Username
-                            </label>
-
-                            {{ form.username }}
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="{{ form.email.id_for_label }}" class="form-label">
-                                Email Address
-                            </label>
-
-                            {{ form.email }}
-                        </div>
-
-                        <div class="row">
-
-                            <div class="col-md-6 mb-3">
-                                <label for="{{ form.password1.id_for_label }}" class="form-label">
-                                    Password
-                                </label>
-
-                                {{ form.password1 }}
-                            </div>
-
-                            <div class="col-md-6 mb-3">
-                                <label for="{{ form.password2.id_for_label }}" class="form-label">
-                                    Confirm Password
-                                </label>
-
-                                {{ form.password2 }}
-                            </div>
-
-                        </div>
-
-                        <button
-                            type="submit"
-                            class="btn btn-success w-100">
-
-                            Create Account
-
-                        </button>
-
-                    </form>
-
-                    <hr>
-
-                    <p class="text-center mb-0">
-                        Already have an account?
-                        <a href="{% url 'login' %}">Login</a>
-                    </p>
-
-                </div>
-
-            </div>
-
+        <!-- Form Header -->
+        <div class="flex items-center justify-between mb-5 pb-2 border-b border-slate-100">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight m-0">Create Account</h2>
+            <p class="text-xs text-slate-500 mt-0.5 m-0">Please enter your details to set up your account.</p>
+          </div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-blue-50 border border-blue-100 rounded-full text-blue-700 text-[11px] font-semibold">
+            <svg class="w-3.5 h-3.5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+              <path clip-rule="evenodd" d="M10 1.944A11.954 11.954 0 012.166 5C2.056 5.649 2 6.319 2 7c0 5.225 3.34 9.67 8 11.317C14.66 16.67 18 12.225 18 7c0-.682-.057-1.35-.166-2.001A11.954 11.954 0 0110 1.944zM11 14a1 1 0 11-2 0 1 1 0 012 0zm0-7a1 1 0 10-2 0v3a1 1 0 102 0V7z" fill-rule="evenodd"/>
+            </svg>
+            <span>Secure SSL</span>
+          </div>
         </div>
 
-    </div>
+        {% if form.errors %}
+          <div class="p-3 mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+            <span class="font-bold">Please check your inputs:</span>
+            <ul class="mb-0 mt-1 pl-4 space-y-0.5">
+              {% for field in form %}
+                {% for error in field.errors %}
+                  <li>{{ field.label }}: {{ error }}</li>
+                {% endfor %}
+              {% endfor %}
+              {% for error in form.non_field_errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <!-- Form -->
+        <form method="post" id="register-form" class="space-y-3.5">
+          {% csrf_token %}
+
+          <!-- Name fields (First Name + Last Name) -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1" for="{{ form.first_name.id_for_label }}">
+                First Name
+              </label>
+              <input autocomplete="given-name"
+                     class="block w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition"
+                     id="{{ form.first_name.id_for_label }}"
+                     name="{{ form.first_name.html_name }}"
+                     value="{{ form.first_name.value|default_if_none:'' }}"
+                     placeholder="John"
+                     required
+                     type="text"/>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1" for="{{ form.last_name.id_for_label }}">
+                Last Name
+              </label>
+              <input autocomplete="family-name"
+                     class="block w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition"
+                     id="{{ form.last_name.id_for_label }}"
+                     name="{{ form.last_name.html_name }}"
+                     value="{{ form.last_name.value|default_if_none:'' }}"
+                     placeholder="Doe"
+                     required
+                     type="text"/>
+            </div>
+          </div>
+
+          <!-- Email -->
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1" for="{{ form.email.id_for_label }}">
+              Email Address
+            </label>
+            <input autocomplete="email"
+                   class="block w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition"
+                   id="{{ form.email.id_for_label }}"
+                   name="{{ form.email.html_name }}"
+                   value="{{ form.email.value|default_if_none:'' }}"
+                   placeholder="name@company.com"
+                   required
+                   type="email"/>
+          </div>
+
+          <!-- Username -->
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1" for="{{ form.username.id_for_label }}">
+              Username
+            </label>
+            <input autocomplete="username"
+                   class="block w-full px-3 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition"
+                   id="{{ form.username.id_for_label }}"
+                   name="{{ form.username.html_name }}"
+                   value="{{ form.username.value|default_if_none:'' }}"
+                   placeholder="Choose a username"
+                   required
+                   type="text"/>
+          </div>
+
+          <!-- Password + Confirm Password -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1" for="{{ form.password1.id_for_label }}">
+                Password
+              </label>
+              <div class="relative">
+                <input autocomplete="new-password"
+                       class="block w-full pl-3 pr-11 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition"
+                       id="{{ form.password1.id_for_label }}"
+                       name="{{ form.password1.html_name }}"
+                       placeholder="••••••••"
+                       required
+                       type="password"/>
+                <button type="button"
+                        onclick="togglePwField('{{ form.password1.id_for_label }}', this)"
+                        class="absolute inset-y-0 right-0 pr-2 flex items-center text-[10px] font-bold text-blue-600 hover:text-blue-800 tracking-wider bg-transparent border-0 cursor-pointer">
+                  SHOW
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1" for="{{ form.password2.id_for_label }}">
+                Confirm
+              </label>
+              <div class="relative">
+                <input autocomplete="new-password"
+                       class="block w-full pl-3 pr-11 py-2 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 text-xs sm:text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition"
+                       id="{{ form.password2.id_for_label }}"
+                       name="{{ form.password2.html_name }}"
+                       placeholder="••••••••"
+                       required
+                       type="password"/>
+                <button type="button"
+                        onclick="togglePwField('{{ form.password2.id_for_label }}', this)"
+                        class="absolute inset-y-0 right-0 pr-2 flex items-center text-[10px] font-bold text-blue-600 hover:text-blue-800 tracking-wider bg-transparent border-0 cursor-pointer">
+                  SHOW
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="pt-2">
+            <button class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-white font-semibold text-xs sm:text-sm bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-glow transition cursor-pointer border-0"
+                    type="submit">
+              <span>Create Account</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2"/>
+              </svg>
+            </button>
+          </div>
+        </form>
+
+        <!-- Login Link -->
+        <p class="mt-5 text-center text-xs text-slate-500 mb-0">
+          <span>Already have an account?</span>
+          <a class="text-blue-600 font-bold hover:text-blue-700 hover:underline transition ml-1 no-underline"
+             href="{% url 'login' %}">
+            Sign In
+          </a>
+        </p>
+
+      </div>
+    </section>
+  </div>
 
 </div>
 
+<!-- Password Visibility Script -->
+<script>
+  function togglePwField(fieldId, btn) {
+    const input = document.getElementById(fieldId);
+    if (!input || !btn) return;
+
+    if (input.type === 'password') {
+      input.type = 'text';
+      btn.textContent = 'HIDE';
+      btn.classList.add('text-slate-700');
+      btn.classList.remove('text-blue-600');
+    } else {
+      input.type = 'password';
+      btn.textContent = 'SHOW';
+      btn.classList.remove('text-slate-700');
+      btn.classList.add('text-blue-600');
+    }
+  }
+</script>
 {% endblock %}

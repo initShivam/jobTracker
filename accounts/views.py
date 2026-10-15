@@ -13,6 +13,12 @@ class RegisterView(CreateView):
     template_name = "accounts/register.html"
     success_url = reverse_lazy("dashboard")
 
+    def dispatch(self, request, *args, **kwargs):
+        # Already-authenticated users must not be able to register a second account.
+        if request.user.is_authenticated:
+            return redirect("dashboard")
+        return super().dispatch(request, *args, **kwargs)
+
     def form_valid(self, form):
         user = form.save()
 
@@ -26,8 +32,6 @@ class RegisterView(CreateView):
         return redirect("dashboard")
 
     def form_invalid(self, form):
-        print(form.errors)
-
         messages.error(
             self.request,
             "Please correct the errors below."
@@ -60,14 +64,17 @@ class UserLoginView(LoginView):
         )
 
         return super().form_invalid(form)
+from django.http import HttpResponseNotAllowed
+
 class UserLogoutView(LogoutView):
 
-    http_method_names = ["get", "post"]
+    http_method_names = ["post"]  # Only allow POST
 
     next_page = reverse_lazy("landing")
 
     def get(self, request, *args, **kwargs):
-        return self.post(request, *args, **kwargs)
+        # Disallow GET to prevent CSRF bypass
+        return HttpResponseNotAllowed(["POST"])
 from applications.models import JobApplication
 
 class ProfileView(LoginRequiredMixin, UpdateView):

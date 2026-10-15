@@ -1,363 +1,375 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="h-full">
 
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Job Tracker{% endblock %} | Job Tracker</title>
 
-    <meta charset="UTF-8">
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>
+  <!-- Material Symbols Icons & Bootstrap Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" rel="stylesheet">
 
-    {% block title %}
+  <!-- Favicon -->
+  <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}">
 
-        Home
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    {% endblock %}
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              300: '#c4b5fd',
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+              900: '#4c1d95',
+            }
+          },
+          boxShadow: {
+            'card': '0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05)',
+            'card-hover': '0 10px 25px -5px rgba(0, 0, 0, 0.06), 0 8px 10px -6px rgba(0, 0, 0, 0.04)',
+          }
+        }
+      }
+    }
+  </script>
 
-    | Track Your Job
+  <style>
+    * {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    }
 
-</title>
+    /* Bulletproof SVG & Icon Constraints (prevents any stretching or oversized icons) */
+    .sidebar-icon {
+      width: 20px !important;
+      height: 20px !important;
+      min-width: 20px !important;
+      min-height: 20px !important;
+      max-width: 24px !important;
+      max-height: 24px !important;
+      flex-shrink: 0 !important;
+      display: block !important;
+    }
 
-    <!-- Bootstrap CSS -->
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/css/bootstrap.min.css"
-        rel="stylesheet">
+    #app-sidebar svg,
+    .sidebar-nav-item svg,
+    .header-brand-icon svg {
+      width: 20px !important;
+      height: 20px !important;
+      min-width: 20px !important;
+      min-height: 20px !important;
+      max-width: 24px !important;
+      max-height: 24px !important;
+      flex-shrink: 0 !important;
+      display: block !important;
+    }
 
-   <!-- Bootstrap Icons -->
-<link
-    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
-    rel="stylesheet">
+    /* Strict Sidebar Width and Layout */
+    #app-sidebar {
+      width: 16rem !important;
+      min-width: 16rem !important;
+      max-width: 16rem !important;
+      box-sizing: border-box !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
 
-<!-- Favicon -->
-<link
-    rel="icon"
-    type="image/x-icon"
-    href="{% static 'favicon.ico' %}">
+    /* Nav Item structure */
+    .sidebar-nav-item {
+      display: flex !important;
+      align-items: center !important;
+      gap: 0.75rem !important;
+      padding: 0.625rem 0.875rem !important;
+      border-radius: 0.75rem !important;
+      font-size: 0.875rem !important;
+      font-weight: 600 !important;
+      text-decoration: none !important;
+      transition: all 0.15s ease-in-out !important;
+    }
+  </style>
 
-<!-- Chart.js -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    {% block extra_css %}{% endblock %}
-
+  {% block extra_css %}{% endblock %}
 </head>
-<body class="bg-light d-flex flex-column min-vh-100">
 
-<!-- ================= NAVBAR ================= -->
-
-<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
-
-    <div class="container">
-
-        <!-- Brand -->
-        <a
-            class="navbar-brand fw-bold"
-            href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'landing' %}{% endif %}">
-
-            <i class="bi bi-briefcase-fill me-2"></i>
-
-            Job Tracker
-
-        </a>
-
-        <!-- Mobile Toggle -->
-        <button
-            class="navbar-toggler"
-            type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#navbarNav"
-            aria-controls="navbarNav"
-            aria-expanded="false"
-            aria-label="Toggle navigation">
-
-            <span class="navbar-toggler-icon"></span>
-
-        </button>
-
-        <!-- Navbar -->
-        <div class="collapse navbar-collapse" id="navbarNav">
-
-            <ul class="navbar-nav ms-auto align-items-lg-center">
-
-                {% if user.is_authenticated %}
-
-                    <!-- Dashboard -->
-                    <li class="nav-item">
-
-                        <a
-                            class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
-                            href="{% url 'dashboard' %}">
-
-                            <i class="bi bi-speedometer2 me-1"></i>
-
-                            Dashboard
-
-                        </a>
-
-                    </li>
-
-                    <!-- Applications -->
-                    <li class="nav-item">
-
-                        <a
-                            class="nav-link {% if request.resolver_match.url_name == 'application_list' %}active{% endif %}"
-                            href="{% url 'application_list' %}">
-
-                            <i class="bi bi-file-earmark-text me-1"></i>
-
-                            Applications
-
-                        </a>
-
-                    </li>
-
-                    <!-- Add Application -->
-                    <li class="nav-item">
-
-                        <a
-                            class="nav-link {% if request.resolver_match.url_name == 'application_create' %}active{% endif %}"
-                            href="{% url 'application_create' %}">
-
-                            <i class="bi bi-plus-circle me-1"></i>
-
-                            Add Job
-
-                        </a>
-
-                    </li>
-
-                    <!-- Profile -->
-                    <li class="nav-item">
-
-                        <a
-                            class="nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}"
-                            href="{% url 'profile' %}">
-
-                            <i class="bi bi-person-circle me-1"></i>
-
-                            {{ request.user.username }}
-
-                        </a>
-
-                    </li>
-
-                    <!-- Logout -->
-                    <li class="nav-item">
-
-                        <form
-                            method="post"
-                            action="{% url 'logout' %}"
-                            class="m-0">
-
-                            {% csrf_token %}
-
-                            <button
-                                type="submit"
-                                class="btn btn-link nav-link border-0 text-light px-3">
-
-                                <i class="bi bi-box-arrow-right me-1"></i>
-
-                                Logout
-
-                            </button>
-
-                        </form>
-
-                    </li>
-
-                {% else %}
-
-                    <!-- Home -->
-                    <li class="nav-item">
-
-                        <a
-                            class="nav-link {% if request.resolver_match.url_name == 'landing' %}active{% endif %}"
-                            href="{% url 'landing' %}">
-
-                            <i class="bi bi-house-door me-1"></i>
-
-                            Home
-
-                        </a>
-
-                    </li>
-
-                    <!-- Login -->
-                    <li class="nav-item">
-
-                        <a
-                            class="nav-link {% if request.resolver_match.url_name == 'login' %}active{% endif %}"
-                            href="{% url 'login' %}">
-
-                            <i class="bi bi-box-arrow-in-right me-1"></i>
-
-                            Login
-
-                        </a>
-
-                    </li>
-
-                    <!-- Register -->
-                    <li class="nav-item">
-
-                        <a
-                            class="btn btn-light ms-lg-3 mt-2 mt-lg-0"
-                            href="{% url 'register' %}">
-
-                            Register
-
-                        </a>
-
-                    </li>
-
-                {% endif %}
-
-            </ul>
-
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-purple-100 selection:text-purple-900 overflow-x-hidden">
+
+  {% if user.is_authenticated %}
+  <!-- ================= AUTHENTICATED TOP NAVBAR ================= -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center gap-3">
+      <!-- Mobile Sidebar Toggle -->
+      <button type="button"
+              onclick="toggleSidebar()"
+              class="lg:hidden p-2 rounded-xl text-slate-600 hover:text-purple-700 hover:bg-purple-50 transition focus:outline-none cursor-pointer"
+              aria-label="Toggle navigation menu">
+        <svg class="sidebar-icon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+
+      <!-- Brand Title with Briefcase Icon -->
+      <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5 no-underline group">
+        <div class="header-brand-icon w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-700 via-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-purple-500/25 group-hover:scale-105 transition-transform shrink-0">
+          <svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+          </svg>
         </div>
-
+        <div class="flex flex-col">
+          <span class="font-extrabold text-base tracking-tight text-slate-900 group-hover:text-purple-600 transition-colors leading-tight">Job<span class="text-purple-600">Tracker</span></span>
+          <span class="text-[10px] text-slate-400 font-medium hidden sm:block">Career Command Center</span>
+        </div>
+      </a>
     </div>
 
-</nav>
-
-<!-- ================= MESSAGES ================= -->
-
-<main class="flex-grow-1">
-
-    <!-- Flash Messages -->
-
-    <div class="container mt-4">
-
-        {% if messages %}
-
-            {% for message in messages %}
-
-                <div
-                    class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm"
-                    role="alert">
-
-                    {% if message.tags == "success" %}
-                        <i class="bi bi-check-circle-fill me-2"></i>
-
-                    {% elif message.tags == "error" %}
-                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
-
-                    {% elif message.tags == "warning" %}
-                        <i class="bi bi-exclamation-circle-fill me-2"></i>
-
-                    {% elif message.tags == "info" %}
-                        <i class="bi bi-info-circle-fill me-2"></i>
-
-                    {% endif %}
-
-                    {{ message }}
-
-                    <button
-                        type="button"
-                        class="btn-close"
-                        data-bs-dismiss="alert"
-                        aria-label="Close">
-                    </button>
-
-                </div>
-
-            {% endfor %}
-
+    <!-- Topbar Right: User pill & Logout button -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- User profile pill -->
+      <a href="{% url 'profile' %}" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-purple-50 border border-slate-200/80 hover:border-purple-200 text-slate-700 hover:text-purple-700 text-xs font-semibold no-underline transition">
+        {% if request.user.profile.profile_picture %}
+          <img src="{{ request.user.profile.profile_picture.url }}" alt="{{ request.user.username }}" class="w-5 h-5 rounded-full object-cover shrink-0"/>
+        {% else %}
+          <div class="w-5 h-5 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center text-[10px] font-bold uppercase shrink-0">
+            {{ request.user.username|slice:":1" }}
+          </div>
         {% endif %}
+        <span class="max-w-[120px] truncate">{{ request.user.username }}</span>
+      </a>
 
+      <!-- Logout Form -->
+      <form method="post" action="{% url 'logout' %}" class="m-0">
+        {% csrf_token %}
+        <button type="submit"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-rose-200 transition focus:outline-none cursor-pointer">
+          <svg class="w-3.5 h-3.5 shrink-0" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+          </svg>
+          <span class="hidden sm:inline">Logout</span>
+        </button>
+      </form>
     </div>
+  </header>
 
-    <!-- Page Content -->
+  {% else %}
+  <!-- ================= PUBLIC / GUEST NAVBAR ================= -->
+  <header class="w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <a href="{% url 'landing' %}" class="flex items-center gap-2.5 no-underline">
+        <div class="header-brand-icon w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-700 via-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-purple-500/25 shrink-0">
+          <svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+          </svg>
+        </div>
+        <span class="font-extrabold text-lg tracking-tight text-slate-900">Job<span class="text-purple-600">Tracker</span></span>
+      </a>
 
-    {% block content %}
+      <div class="flex items-center gap-2">
+        <a href="{% url 'login' %}" class="px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-purple-600 hover:bg-slate-100 rounded-xl transition no-underline">
+          Sign In
+        </a>
+        <a href="{% url 'register' %}" class="px-4 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 rounded-xl shadow-xs transition no-underline">
+          Register
+        </a>
+      </div>
+    </div>
+  </header>
+  {% endif %}
 
-    {% endblock %}
+  <!-- ================= BODY / MAIN LAYOUT ================= -->
+  <div class="flex-1 flex overflow-hidden relative">
 
-</main>
+    {% if user.is_authenticated %}
+    <!-- Mobile Overlay Backdrop -->
+    <div id="sidebar-backdrop"
+         onclick="toggleSidebar()"
+         class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 hidden lg:hidden transition-opacity"></div>
 
-<!-- ================= FOOTER ================= -->
-
-<footer class="bg-dark text-white py-3 mt-auto">
-
-    <div class="container">
-
-        <div class="row align-items-center">
-
-            <!-- Copyright -->
-            <div class="col-md-6 text-center text-md-start">
-
-                &copy; {% now "Y" %}
-
-                <strong>
-
-                    Job Tracker
-
-                </strong>
-
-                | All Rights Reserved
-
-            </div>
-
-            <!-- Technology Stack -->
-            <div class="col-md-6 text-center text-md-end">
-
-                Built with
-
-                <i class="bi bi-heart-fill text-danger"></i>
-
-                using
-
-                <strong>Django</strong>
-
-                •
-
-                <strong>Bootstrap 5</strong>
-
-                •
-
-                <strong>SQLite</strong>
-
-            </div>
-
+    <!-- SIDEBAR -->
+    <aside id="app-sidebar"
+           class="fixed lg:sticky top-16 bottom-0 left-0 z-30 w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between p-4 shadow-sm lg:shadow-none transform -translate-x-full lg:translate-x-0 h-[calc(100vh-4rem)]">
+      
+      <!-- Nav Links -->
+      <div class="space-y-4">
+        <!-- Sidebar Brand Header (Briefcase Icon) -->
+        <div class="px-1 py-1 flex items-center gap-3 pb-3 border-b border-slate-100">
+          <div class="header-brand-icon w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-700 via-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-purple-500/25 shrink-0">
+            <!-- Briefcase Icon (20px) -->
+            <svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+            </svg>
+          </div>
+          <div class="min-w-0 flex flex-col">
+            <span class="font-bold text-sm tracking-tight text-slate-900 truncate">Job Tracker</span>
+            <span class="text-[10px] text-purple-600 font-semibold uppercase tracking-wider">Workspace</span>
+          </div>
         </div>
 
-    </div>
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 block mb-2">Main Navigation</span>
+          <nav class="space-y-1">
+            <!-- 1. Home / Dashboard -->
+            <a href="{% url 'dashboard' %}"
+               class="sidebar-nav-item group {% if request.resolver_match.url_name == 'dashboard' %}bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/25{% else %}text-slate-600 hover:text-purple-700 hover:bg-purple-50/70{% endif %}">
+              <svg class="sidebar-icon {% if request.resolver_match.url_name == 'dashboard' %}text-white{% else %}text-slate-400 group-hover:text-purple-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                <polyline points="9 22 9 12 15 12 15 22"></polyline>
+              </svg>
+              <span class="truncate">Dashboard</span>
+            </a>
 
-</footer>
+            <!-- 2. Documents / Applications -->
+            <a href="{% url 'application_list' %}"
+               class="sidebar-nav-item group {% if request.resolver_match.url_name == 'application_list' or request.resolver_match.url_name == 'application_detail' %}bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/25{% else %}text-slate-600 hover:text-purple-700 hover:bg-purple-50/70{% endif %}">
+              <svg class="sidebar-icon {% if request.resolver_match.url_name == 'application_list' or request.resolver_match.url_name == 'application_detail' %}text-white{% else %}text-slate-400 group-hover:text-purple-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <line x1="10" y1="9" x2="8" y2="9"></line>
+              </svg>
+              <span class="truncate">Applications</span>
+            </a>
 
-<!-- ================= BOOTSTRAP JS ================= -->
+            <!-- 3. Add / Add Job -->
+            <a href="{% url 'application_create' %}"
+               class="sidebar-nav-item group {% if request.resolver_match.url_name == 'application_create' or request.resolver_match.url_name == 'application_update' %}bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/25{% else %}text-slate-600 hover:text-purple-700 hover:bg-purple-50/70{% endif %}">
+              <svg class="sidebar-icon {% if request.resolver_match.url_name == 'application_create' or request.resolver_match.url_name == 'application_update' %}text-white{% else %}text-slate-400 group-hover:text-purple-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="16"></line>
+                <line x1="8" y1="12" x2="16" y2="12"></line>
+              </svg>
+              <span class="truncate">Add Job</span>
+            </a>
 
-<script
-    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.7/dist/js/bootstrap.bundle.min.js">
-</script>
-<script>
+            <!-- 4. Profile / My Profile -->
+            <a href="{% url 'profile' %}"
+               class="sidebar-nav-item group {% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'password_change' %}bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/25{% else %}text-slate-600 hover:text-purple-700 hover:bg-purple-50/70{% endif %}">
+              <svg class="sidebar-icon {% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'password_change' %}text-white{% else %}text-slate-400 group-hover:text-purple-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <span class="truncate">My Profile</span>
+            </a>
+          </nav>
+        </div>
 
-document.addEventListener("DOMContentLoaded", function () {
+        <!-- Quick Summary Box -->
+        <div class="p-3.5 rounded-2xl bg-gradient-to-br from-purple-50 via-indigo-50/50 to-purple-50/30 border border-purple-100/80">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs font-bold text-slate-800">Tracking Active</span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed mb-3">
+            Organize interviews, track status, and tailor applications smoothly.
+          </p>
+          <a href="{% url 'application_create' %}" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-semibold no-underline shadow-sm shadow-purple-500/20 transition-all cursor-pointer">
+            <svg class="sidebar-icon" width="16" height="16" style="width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>Quick Add</span>
+          </a>
+        </div>
+      </div>
 
-    const alerts = document.querySelectorAll(".alert");
+      <!-- Sidebar Footer User Card -->
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+        <a href="{% url 'profile' %}" class="flex items-center gap-3 no-underline min-w-0 group flex-1">
+          {% if request.user.profile.profile_picture %}
+            <img src="{{ request.user.profile.profile_picture.url }}" alt="{{ request.user.username }}" class="w-9 h-9 rounded-full object-cover border border-purple-200 shrink-0"/>
+          {% else %}
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 uppercase shadow-xs">
+              {{ request.user.username|slice:":1" }}
+            </div>
+          {% endif %}
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-slate-800 group-hover:text-purple-600 truncate transition-colors">{{ request.user.username }}</div>
+            <div class="text-[10px] text-slate-400 truncate">{{ request.user.email|default:"Candidate" }}</div>
+          </div>
+        </a>
+      </div>
+    </aside>
+    {% endif %}
 
-    alerts.forEach(function (alert) {
+    <!-- MAIN SCROLLABLE CONTENT AREA -->
+    <main class="flex-1 overflow-y-auto flex flex-col min-w-0">
+      <!-- Flash Messages -->
+      {% if messages %}
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
+        {% for message in messages %}
+          <div class="p-3.5 rounded-xl text-xs font-semibold mb-2 flex items-center justify-between shadow-xs {% if message.tags == 'success' %}bg-emerald-50 border border-emerald-200 text-emerald-800{% elif message.tags == 'error' %}bg-rose-50 border border-rose-200 text-rose-800{% elif message.tags == 'warning' %}bg-amber-50 border border-amber-200 text-amber-800{% else %}bg-blue-50 border border-blue-200 text-blue-800{% endif %}" role="alert">
+            <div class="flex items-center gap-2">
+              <i class="bi {% if message.tags == 'success' %}bi-check-circle-fill text-emerald-600{% elif message.tags == 'error' %}bi-exclamation-triangle-fill text-rose-600{% else %}bi-info-circle-fill text-blue-600{% endif %}"></i>
+              <span>{{ message }}</span>
+            </div>
+            <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600 text-sm leading-none ml-2 cursor-pointer">&times;</button>
+          </div>
+        {% endfor %}
+      </div>
+      {% endif %}
 
-        setTimeout(function () {
+      <!-- Primary Page Content Block -->
+      <div class="flex-1">
+        {% block content %}{% endblock %}
+      </div>
 
-            alert.classList.remove("show");
+      {% if user.is_authenticated %}
+      <!-- Authenticated Footer -->
+      <footer class="mt-auto py-5 border-t border-slate-200/80 bg-white/60 text-slate-400 text-xs text-center">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>&copy; {% now "Y" %} <strong class="text-slate-600">Job Tracker</strong> | All Rights Reserved</span>
+          <span>Built with <i class="bi bi-heart-fill text-rose-500"></i> using Django</span>
+        </div>
+      </footer>
+      {% endif %}
+    </main>
 
-            setTimeout(function () {
+  </div>
 
-                alert.remove();
+  <!-- Toggle Sidebar JS Script -->
+  <script>
+    function toggleSidebar() {
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (!sidebar) return;
 
-            }, 300);
+      const isHidden = sidebar.classList.contains('-translate-x-full');
+      if (isHidden) {
+        sidebar.classList.remove('-translate-x-full');
+        if (backdrop) backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        if (backdrop) backdrop.classList.add('hidden');
+      }
+    }
+  </script>
 
-        }, 5000);
-
-    });
-
-});
-
-</script>
-{% block extra_js %}
-
-{% endblock %}
-
+  {% block extra_js %}{% endblock %}
 </body>
-
 </html>

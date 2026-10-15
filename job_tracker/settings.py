@@ -45,8 +45,20 @@ else:
         "https://trackyourjob.up.railway.app",
     ]
 
+# Authentication
+# Explicit redirect URL for LoginRequiredMixin — must match the accounts URL.
+LOGIN_URL = "/accounts/login/"
+
 # Session Settings
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+# Bound max session lifetime to 24 hours even if the browser stays open.
+# Without this Django defaults to 2 weeks, leaving long-lived sessions open.
+SESSION_COOKIE_AGE = 86400  # seconds (24 hours)
+# Explicitly disallow JavaScript from reading the session cookie (defence-in-depth).
+SESSION_COOKIE_HTTPONLY = True
+
+# Security headers that should be active in ALL environments, not just production.
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
 # Production HTTPS and Cookie Security Settings
 if not DEBUG:
@@ -57,7 +69,6 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", "False").lower() in ("true", "1", "yes")
     SECURE_HSTS_PRELOAD = os.getenv("SECURE_HSTS_PRELOAD", "False").lower() in ("true", "1", "yes")
-    SECURE_CONTENT_TYPE_NOSNIFF = True
 else:
     SESSION_COOKIE_SECURE = False
     CSRF_COOKIE_SECURE = False
@@ -139,6 +150,9 @@ DATABASES = {
         "PASSWORD": DB_PASSWORD,
         "HOST": DB_HOST,
         "PORT": DB_PORT,
+        # Reuse DB connections for up to 60 s instead of opening one per request.
+        # This avoids ~5-10 ms PostgreSQL handshake overhead on every HTTP request.
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
     }
 }
 
@@ -201,6 +215,12 @@ STATICFILES_DIRS = [
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
+    # Default media file storage (resumes). Replace with a cloud backend
+    # (django-storages S3/GCS) before relying on uploads in production;
+    # Railway containers are ephemeral and local files will not persist.
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },

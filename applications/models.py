@@ -143,6 +143,15 @@ class JobApplication(models.Model):
 
     class Meta:
         ordering = ["-applied_date"]
+        indexes = [
+            models.Index(fields=['user'], name='appl_user_idx'),
+            models.Index(fields=['status'], name='appl_status_idx'),
+            models.Index(fields=['employment_type'], name='appl_type_idx'),
+            models.Index(fields=['application_source'], name='appl_source_idx'),
+            models.Index(fields=['-applied_date'], name='appl_applied_date_idx'),
+            models.Index(fields=['user', 'status'], name='appl_user_status_idx'),
+            models.Index(fields=['interview_date'], name='appl_date_idx'),
+        ]
 
     def __str__(self):
         return f"{self.company} - {self.role}"

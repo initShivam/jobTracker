@@ -8,6 +8,7 @@ from .views import (
     ApplicationCreateView,
     ApplicationUpdateView,
     ApplicationDeleteView,
+    resume_download_view,
 )
 
 urlpatterns = [
@@ -23,5 +24,6 @@ urlpatterns = [
 
     path("applications/<int:pk>/edit/", ApplicationUpdateView.as_view(), name="application_update"),
 
+    path("applications/<int:pk>/resume/", resume_download_view, name="resume_download"),
     path("applications/<int:pk>/delete/", ApplicationDeleteView.as_view(), name="application_delete"),
 ]
