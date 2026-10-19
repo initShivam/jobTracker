@@ -94,7 +94,7 @@
       min-width: 16rem !important;
       max-width: 16rem !important;
       box-sizing: border-box !important;
-      overflow-y: auto !important;
+      overflow-y: hidden !important;
       overflow-x: hidden !important;
       transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     }
@@ -116,11 +116,11 @@
   {% block extra_css %}{% endblock %}
 </head>
 
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-purple-100 selection:text-purple-900 overflow-x-hidden">
+<body class="bg-slate-50 text-slate-800 antialiased h-screen flex flex-col selection:bg-purple-100 selection:text-purple-900 overflow-hidden">
 
   {% if user.is_authenticated %}
   <!-- ================= AUTHENTICATED TOP NAVBAR ================= -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs h-16 flex items-center justify-between px-4 sm:px-6 lg:px-8">
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs h-16 shrink-0 flex items-center justify-between px-4 sm:px-6 lg:px-8">
     <div class="flex items-center gap-3">
       <!-- Mobile Sidebar Toggle -->
       <button type="button"
@@ -177,7 +177,7 @@
 
   {% else %}
   <!-- ================= PUBLIC / GUEST NAVBAR ================= -->
-  <header class="w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+  <header class="w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shrink-0">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
       <a href="{% url 'landing' %}" class="flex items-center gap-2.5 no-underline">
         <div class="header-brand-icon w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-700 via-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-purple-500/25 shrink-0">
@@ -202,7 +202,7 @@
   {% endif %}
 
   <!-- ================= BODY / MAIN LAYOUT ================= -->
-  <div class="flex-1 flex overflow-hidden relative">
+  <div class="flex-1 min-h-0 flex overflow-hidden relative">
 
     {% if user.is_authenticated %}
     <!-- Mobile Overlay Backdrop -->
@@ -216,21 +216,6 @@
       
       <!-- Nav Links -->
       <div class="space-y-4">
-        <!-- Sidebar Brand Header (Briefcase Icon) -->
-        <div class="px-1 py-1 flex items-center gap-3 pb-3 border-b border-slate-100">
-          <div class="header-brand-icon w-9 h-9 rounded-xl bg-gradient-to-tr from-purple-700 via-purple-600 to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-purple-500/25 shrink-0">
-            <!-- Briefcase Icon (20px) -->
-            <svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-            </svg>
-          </div>
-          <div class="min-w-0 flex flex-col">
-            <span class="font-bold text-sm tracking-tight text-slate-900 truncate">Job Tracker</span>
-            <span class="text-[10px] text-purple-600 font-semibold uppercase tracking-wider">Workspace</span>
-          </div>
-        </div>
-
         <div>
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 block mb-2">Main Navigation</span>
           <nav class="space-y-1">
@@ -318,7 +303,7 @@
     {% endif %}
 
     <!-- MAIN SCROLLABLE CONTENT AREA -->
-    <main class="flex-1 overflow-y-auto flex flex-col min-w-0">
+    <main class="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden flex flex-col">
       <!-- Flash Messages -->
       {% if messages %}
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
