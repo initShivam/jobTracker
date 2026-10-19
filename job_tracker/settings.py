@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import sys
 from pathlib import Path
 import os
+from urllib.parse import parse_qsl, unquote, urlparse
 from dotenv import load_dotenv
 
 from django.core.exceptions import ImproperlyConfigured
@@ -124,12 +125,29 @@ WSGI_APPLICATION = 'job_tracker.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+DATABASE_URL = os.getenv("DATABASE_URL")
 DB_ENGINE = os.getenv("DB_ENGINE", "django.db.backends.postgresql")
 DB_NAME = os.getenv("DB_NAME")
 DB_USER = os.getenv("DB_USER")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")
+DB_OPTIONS = {}
+
+if DATABASE_URL:
+    parsed_database_url = urlparse(DATABASE_URL)
+    if parsed_database_url.scheme not in ("postgres", "postgresql"):
+        raise ImproperlyConfigured("DATABASE_URL must use the postgres or postgresql scheme.")
+    if not parsed_database_url.hostname or not parsed_database_url.path.strip("/"):
+        raise ImproperlyConfigured("DATABASE_URL must include a database host and name.")
+
+    DB_ENGINE = "django.db.backends.postgresql"
+    DB_NAME = unquote(parsed_database_url.path.lstrip("/"))
+    DB_USER = unquote(parsed_database_url.username or "")
+    DB_PASSWORD = unquote(parsed_database_url.password or "")
+    DB_HOST = parsed_database_url.hostname
+    DB_PORT = str(parsed_database_url.port or 5432)
+    DB_OPTIONS = dict(parse_qsl(parsed_database_url.query, keep_blank_values=True))
 
 # Require DB_NAME in production
 if not DEBUG and not DB_NAME:
@@ -142,7 +160,7 @@ if DB_HOST in ("localhost", "127.0.0.1"):
     default_sslmode = "disable"
 else:
     default_sslmode = "require"
-DB_SSLMODE = os.getenv("DB_SSLMODE", default_sslmode)
+DB_SSLMODE = os.getenv("DB_SSLMODE", DB_OPTIONS.pop("sslmode", default_sslmode))
 
 DATABASES = {
     "default": {
@@ -157,11 +175,8 @@ DATABASES = {
         "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
     }
 }
-
 if DB_ENGINE == "django.db.backends.postgresql":
-    DATABASES["default"]["OPTIONS"] = {
-        "sslmode": DB_SSLMODE,
-    }
+    DATABASES["default"]["OPTIONS"] = {**DB_OPTIONS, "sslmode": DB_SSLMODE}
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
 
