@@ -32,8 +32,29 @@ DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
 
 # Allowed Hosts
 allowed_hosts_env = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1")
-ALLOWED_HOSTS = [h.strip() for h in allowed_hosts_env.split(",") if h.strip()]
-if not DEBUG and "test" not in sys.argv and os.getenv("ALLOWED_HOSTS") is None:
+ALLOWED_HOSTS = []
+for configured_host in allowed_hosts_env.split(","):
+    configured_host = configured_host.strip()
+    if not configured_host:
+        continue
+    if configured_host != "*":
+        parsed_host = urlparse(
+            configured_host if "://" in configured_host else f"//{configured_host}"
+        )
+        configured_host = parsed_host.hostname or configured_host.split("/", 1)[0]
+    if configured_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(configured_host)
+
+render_external_hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+if render_external_hostname and render_external_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_external_hostname)
+
+if (
+    not DEBUG
+    and "test" not in sys.argv
+    and os.getenv("ALLOWED_HOSTS") is None
+    and not render_external_hostname
+):
     raise ImproperlyConfigured("The ALLOWED_HOSTS environment variable must be set in production.")
 if "test" in sys.argv and "testserver" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append("testserver")
@@ -44,9 +65,8 @@ csrf_trusted_env = os.getenv("CSRF_TRUSTED_ORIGINS")
 if csrf_trusted_env:
     CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in csrf_trusted_env.split(",") if origin.strip()]
 else:
-    CSRF_TRUSTED_ORIGINS = [
-        "https://trackyourjob.up.railway.app",
-    ]
+    render_external_url = os.getenv("RENDER_EXTERNAL_URL")
+    CSRF_TRUSTED_ORIGINS = [render_external_url] if render_external_url else []
 
 # Authentication
 # Explicit redirect URL for LoginRequiredMixin — must match the accounts URL.
