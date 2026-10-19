@@ -32,6 +32,8 @@ DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
 # Allowed Hosts
 allowed_hosts_env = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1")
 ALLOWED_HOSTS = [h.strip() for h in allowed_hosts_env.split(",") if h.strip()]
+if not DEBUG and "test" not in sys.argv and os.getenv("ALLOWED_HOSTS") is None:
+    raise ImproperlyConfigured("The ALLOWED_HOSTS environment variable must be set in production.")
 if "test" in sys.argv and "testserver" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append("testserver")
 
