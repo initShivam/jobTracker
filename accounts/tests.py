@@ -1,6 +1,7 @@
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from django.contrib.auth.models import User
 from django.urls import reverse
+from django.core import mail
 from accounts.models import Profile
 from accounts.forms import RegisterForm
 
@@ -93,3 +94,46 @@ class LogoutSecurityTest(TestCase):
         response = self.client.post(reverse("logout"))
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("landing"), response.url)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    SECURE_SSL_REDIRECT=False,
+)
+class PasswordResetFlowTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="resetuser",
+            email="resetuser@example.com",
+            password="OldSecurePassword123!",
+        )
+
+    def test_password_reset_email_link_changes_password(self):
+        response = self.client.post(
+            reverse("password_reset"),
+            {"email": self.user.email},
+        )
+
+        self.assertRedirects(response, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [self.user.email])
+
+        reset_url = next(
+            line for line in mail.outbox[0].body.splitlines()
+            if "/accounts/reset/" in line
+        )
+        response = self.client.get(reset_url, follow=True)
+        self.assertEqual(response.status_code, 200)
+        reset_path = response.wsgi_request.path
+
+        response = self.client.post(
+            reset_path,
+            {
+                "new_password1": "NewSecurePassword456!",
+                "new_password2": "NewSecurePassword456!",
+            },
+        )
+
+        self.assertRedirects(response, reverse("password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewSecurePassword456!"))
