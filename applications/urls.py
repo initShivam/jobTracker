@@ -9,6 +9,10 @@ from .views import (
     ApplicationUpdateView,
     ApplicationDeleteView,
     resume_download_view,
+    ResumeAnalysisView,
+    ResumeAnalysisSubmitView,
+    ResumeAnalysisDetailView,
+    ResumeAnalysisDeleteView,
 )
 
 urlpatterns = [
@@ -26,4 +30,20 @@ urlpatterns = [
 
     path("applications/<int:pk>/resume/", resume_download_view, name="resume_download"),
     path("applications/<int:pk>/delete/", ApplicationDeleteView.as_view(), name="application_delete"),
+    path("resume-analysis/", ResumeAnalysisView.as_view(), name="resume_analysis"),
+    path(
+        "resume-analysis/analyze/",
+        ResumeAnalysisSubmitView.as_view(),
+        name="resume_analysis_submit",
+    ),
+    path(
+        "resume-analysis/<int:pk>/",
+        ResumeAnalysisDetailView.as_view(),
+        name="resume_analysis_detail",
+    ),
+    path(
+        "resume-analysis/<int:pk>/delete/",
+        ResumeAnalysisDeleteView.as_view(),
+        name="resume_analysis_delete",
+    ),
 ]

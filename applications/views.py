@@ -1,12 +1,15 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
+from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.views.generic import (
     TemplateView,
+    FormView,
     ListView,
     DetailView,
     CreateView,
@@ -15,8 +18,10 @@ from django.views.generic import (
 )
 import os
 
-from .forms import JobApplicationForm
-from .models import JobApplication
+from .forms import JobApplicationForm, ResumeAnalysisForm
+from .models import JobApplication, ResumeAnalysis
+from .services.resume_ai import ResumeAnalysisError
+from .services.resume_pipeline import run_resume_analysis
 
 
 # Landing Page
@@ -263,3 +268,130 @@ def resume_download_view(request, pk):
     )
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
+
+
+class ResumeAnalysisView(LoginRequiredMixin, TemplateView):
+    """Show the private Resume Analysis form and the current user's history."""
+
+    template_name = "applications/resume_analysis.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["form"] = ResumeAnalysisForm(user=self.request.user)
+        context["analyses"] = ResumeAnalysis.objects.filter(
+            user=self.request.user
+        ).select_related("source_application")
+        return context
+
+
+class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
+    """Validate, persist, and synchronously run one analysis."""
+
+    form_class = ResumeAnalysisForm
+    template_name = "applications/resume_analysis.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["analyses"] = ResumeAnalysis.objects.filter(
+            user=self.request.user
+        ).select_related("source_application")
+        return context
+
+    def form_valid(self, form):
+        uploaded = form.cleaned_data.get("resume_file")
+        existing_application = form.cleaned_data.get("existing_application")
+        # Lock the owner row for the short creation transaction so two browser
+        # submissions cannot both pass the processing check concurrently.
+        with transaction.atomic():
+            user_model = get_user_model()
+            owner = user_model.objects.select_for_update().get(
+                pk=self.request.user.pk
+            )
+            if ResumeAnalysis.objects.filter(
+                user=owner,
+                status="processing",
+            ).exists():
+                messages.warning(
+                    self.request,
+                    "Another resume analysis is already processing. Please wait and try again.",
+                )
+                return redirect("resume_analysis")
+
+            analysis = form.save(commit=False)
+            analysis.user = owner
+            analysis.source_application = existing_application
+            analysis.resume = uploaded
+            analysis.status = "processing"
+            analysis.save()
+
+        resume_source = analysis.resume if uploaded else existing_application.resume
+        try:
+            result = run_resume_analysis(
+                resume_source,
+                analysis.job_description,
+            )
+        except ResumeAnalysisError as exc:
+            analysis.status = "failed"
+            analysis.error_message = str(exc)
+            analysis.save(update_fields=["status", "error_message", "updated_at"])
+            messages.error(self.request, str(exc))
+            return redirect("resume_analysis_detail", pk=analysis.pk)
+        except Exception:
+            # Do not expose provider/library internals or resume content.
+            analysis.status = "failed"
+            analysis.error_message = (
+                "The analysis could not be completed because of an unexpected server error."
+            )
+            analysis.save(update_fields=["status", "error_message", "updated_at"])
+            messages.error(self.request, analysis.error_message)
+            return redirect("resume_analysis_detail", pk=analysis.pk)
+
+        for field in (
+            "parsed_resume",
+            "parsed_job",
+            "matching_skills",
+            "missing_skills",
+            "experience_analysis",
+            "education_analysis",
+            "project_analysis",
+            "score_factors",
+            "improvement_suggestions",
+            "final_verdict",
+        ):
+            setattr(analysis, field, result[field])
+        analysis.match_score = result["match_score"]
+        analysis.status = "completed"
+        analysis.error_message = ""
+        analysis.save()
+        messages.success(self.request, "Resume analysis completed successfully.")
+        return redirect("resume_analysis_detail", pk=analysis.pk)
+
+
+class ResumeAnalysisDetailView(LoginRequiredMixin, DetailView):
+    model = ResumeAnalysis
+    template_name = "applications/resume_analysis_detail.html"
+    context_object_name = "analysis"
+
+    def get_queryset(self):
+        return ResumeAnalysis.objects.filter(user=self.request.user).select_related(
+            "source_application"
+        )
+
+
+class ResumeAnalysisDeleteView(LoginRequiredMixin, DeleteView):
+    model = ResumeAnalysis
+    template_name = "applications/resume_analysis_confirm_delete.html"
+    context_object_name = "analysis"
+    success_url = reverse_lazy("resume_analysis")
+
+    def get_queryset(self):
+        return ResumeAnalysis.objects.filter(user=self.request.user)
+
+    def form_valid(self, form):
+        messages.success(self.request, "Resume analysis deleted successfully.")
+        return super().form_valid(form)

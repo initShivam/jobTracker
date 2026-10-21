@@ -242,7 +242,19 @@
               <span class="truncate">Applications</span>
             </a>
 
-            <!-- 3. Add / Add Job -->
+            <!-- 3. Resume Analysis -->
+            <a href="{% url 'resume_analysis' %}"
+               class="sidebar-nav-item group {% if request.resolver_match.url_name == 'resume_analysis' or request.resolver_match.url_name == 'resume_analysis_submit' or request.resolver_match.url_name == 'resume_analysis_detail' or request.resolver_match.url_name == 'resume_analysis_delete' %}bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25{% else %}text-slate-600 hover:text-blue-700 hover:bg-blue-50/70{% endif %}">
+              <svg class="sidebar-icon {% if request.resolver_match.url_name == 'resume_analysis' or request.resolver_match.url_name == 'resume_analysis_submit' or request.resolver_match.url_name == 'resume_analysis_detail' or request.resolver_match.url_name == 'resume_analysis_delete' %}text-white{% else %}text-slate-400 group-hover:text-blue-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <circle cx="11" cy="14" r="3"></circle>
+                <path d="m13.2 16.2 2.3 2.3"></path>
+              </svg>
+              <span class="truncate">Resume Analysis</span>
+            </a>
+
+            <!-- 4. Add / Add Job -->
             <a href="{% url 'application_create' %}"
                class="sidebar-nav-item group {% if request.resolver_match.url_name == 'application_create' or request.resolver_match.url_name == 'application_update' %}bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25{% else %}text-slate-600 hover:text-blue-700 hover:bg-blue-50/70{% endif %}">
               <svg class="sidebar-icon {% if request.resolver_match.url_name == 'application_create' or request.resolver_match.url_name == 'application_update' %}text-white{% else %}text-slate-400 group-hover:text-blue-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -253,7 +265,7 @@
               <span class="truncate">Add Job</span>
             </a>
 
-            <!-- 4. Profile / My Profile -->
+            <!-- 5. Profile / My Profile -->
             <a href="{% url 'profile' %}"
                class="sidebar-nav-item group {% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'password_change' %}bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25{% else %}text-slate-600 hover:text-blue-700 hover:bg-blue-50/70{% endif %}">
               <svg class="sidebar-icon {% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'password_change' %}text-white{% else %}text-slate-400 group-hover:text-blue-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

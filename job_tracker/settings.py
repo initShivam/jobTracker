@@ -49,6 +49,13 @@ render_external_hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME")
 if render_external_hostname and render_external_hostname not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(render_external_hostname)
 
+# Keep local development usable even when a shared .env file contains only a
+# deployed hostname. Production still requires an explicit ALLOWED_HOSTS value.
+if DEBUG:
+    for local_host in ("localhost", "127.0.0.1", "[::1]"):
+        if local_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(local_host)
+
 if (
     not DEBUG
     and "test" not in sys.argv
@@ -240,6 +247,30 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "webmaster@localhost")
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
+
+# Resume Analysis configuration. The API key is intentionally optional at
+# startup so the rest of the application remains usable when AI is disabled.
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+GROQ_TIMEOUT_SECONDS = float(os.getenv("GROQ_TIMEOUT_SECONDS", "45"))
+RESUME_ANALYSIS_MAX_TEXT_CHARS = int(
+    os.getenv("RESUME_ANALYSIS_MAX_TEXT_CHARS", "30000")
+)
+RESUME_ANALYSIS_MAX_JOB_DESCRIPTION_CHARS = int(
+    os.getenv("RESUME_ANALYSIS_MAX_JOB_DESCRIPTION_CHARS", "20000")
+)
+RESUME_ANALYSIS_REQUIRED_SKILLS_WEIGHT = float(
+    os.getenv("RESUME_ANALYSIS_REQUIRED_SKILLS_WEIGHT", "0.55")
+)
+RESUME_ANALYSIS_PREFERRED_SKILLS_WEIGHT = float(
+    os.getenv("RESUME_ANALYSIS_PREFERRED_SKILLS_WEIGHT", "0.15")
+)
+RESUME_ANALYSIS_EXPERIENCE_WEIGHT = float(
+    os.getenv("RESUME_ANALYSIS_EXPERIENCE_WEIGHT", "0.15")
+)
+RESUME_ANALYSIS_EDUCATION_WEIGHT = float(
+    os.getenv("RESUME_ANALYSIS_EDUCATION_WEIGHT", "0.15")
+)
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/

@@ -17,6 +17,9 @@ db.sqlite3
 # Media Files
 media/
 
+# Private Resume Analysis uploads
+private_media/
+
 # Static Files
 staticfiles/
 

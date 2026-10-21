@@ -1,6 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+from .storage import PrivateAnalysisStorage
+
 
 # Choices
 
@@ -34,6 +36,13 @@ SOURCE_CHOICES = [
     ("Referral", "Referral"),
     ("Company Website", "Company Website"),
     ("Other", "Other"),
+]
+
+
+ANALYSIS_STATUS_CHOICES = [
+    ("processing", "Processing"),
+    ("completed", "Completed"),
+    ("failed", "Failed"),
 ]
 
 
@@ -155,3 +164,69 @@ class JobApplication(models.Model):
 
     def __str__(self):
         return f"{self.company} - {self.role}"
+
+
+class ResumeAnalysis(models.Model):
+    """A private, persisted comparison between a resume and a job description."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="resume_analyses",
+    )
+    source_application = models.ForeignKey(
+        JobApplication,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="resume_analyses",
+    )
+    # New uploads are copied here. Existing application resumes are referenced
+    # through source_application so deleting an analysis cannot delete them.
+    resume = models.FileField(
+        upload_to="analysis_resumes/",
+        blank=True,
+        null=True,
+        storage=PrivateAnalysisStorage(),
+    )
+    job_description = models.TextField()
+    parsed_resume = models.JSONField(default=dict, blank=True)
+    parsed_job = models.JSONField(default=dict, blank=True)
+    match_score = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        blank=True,
+        null=True,
+    )
+    matching_skills = models.JSONField(default=list, blank=True)
+    missing_skills = models.JSONField(default=list, blank=True)
+    experience_analysis = models.JSONField(default=dict, blank=True)
+    education_analysis = models.JSONField(default=dict, blank=True)
+    project_analysis = models.JSONField(default=list, blank=True)
+    score_factors = models.JSONField(default=list, blank=True)
+    improvement_suggestions = models.JSONField(default=list, blank=True)
+    final_verdict = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=ANALYSIS_STATUS_CHOICES,
+        default="processing",
+    )
+    error_message = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"], name="resume_analysis_user_idx"),
+            models.Index(fields=["status"], name="resume_analysis_status_idx"),
+        ]
+
+    def __str__(self):
+        return f"Resume analysis #{self.pk} for {self.user.username}"
+
+    def delete(self, *args, **kwargs):
+        stored_resume = self.resume
+        super().delete(*args, **kwargs)
+        if stored_resume:
+            stored_resume.delete(save=False)

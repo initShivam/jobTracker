@@ -1,9 +1,36 @@
 import datetime
 import io
+import json
 from django.test import TestCase, Client
+from django.test import override_settings
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
-from applications.models import JobApplication
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from docx import Document
+from pypdf import PdfWriter
+
+from applications.forms import ResumeAnalysisForm
+from applications.models import JobApplication, ResumeAnalysis
+from applications.services.resume_ai import (
+    AIConfigurationError,
+    AIServiceError,
+    JobRequirements,
+    ResumeData,
+    ResumeAnalysisError,
+    Experience,
+    get_configured_model,
+    parse_job_description,
+)
+from applications.services.resume_extractor import (
+    ResumeExtractionError,
+    extract_resume_text,
+)
+from applications.services.resume_matching import calculate_match
+from applications.services.resume_pipeline import run_resume_analysis
 
 
 # ---------------------------------------------------------------------------
@@ -107,6 +134,12 @@ class MultiUserDataIsolationTest(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Acme Corp")
+
+
+class LocalDevelopmentHostTest(TestCase):
+    def test_localhost_is_allowed_when_debugging(self):
+        response = Client(HTTP_HOST="localhost:8000").get(reverse("landing"))
+        self.assertEqual(response.status_code, 200)
 
 
 # ---------------------------------------------------------------------------
@@ -244,3 +277,368 @@ class ResumeUploadValidationTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Resume size cannot exceed 5 MB.")
         self.assertFalse(JobApplication.objects.filter(company="TestCo").exists())
+
+
+# ---------------------------------------------------------------------------
+# Resume Analysis feature
+# ---------------------------------------------------------------------------
+
+def _text_pdf(text="Python and Django"):
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    output = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for number, obj in enumerate(objects, start=1):
+        offsets.append(len(output))
+        output.extend(f"{number} 0 obj\n".encode())
+        output.extend(obj)
+        output.extend(b"\nendobj\n")
+    xref_offset = len(output)
+    output.extend(f"xref\n0 {len(objects) + 1}\n".encode())
+    output.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        output.extend(f"{offset:010d} 00000 n \n".encode())
+    output.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF".encode()
+    )
+    return bytes(output)
+
+
+def _docx_bytes(text="Python and Django"):
+    document = Document()
+    document.add_paragraph(text)
+    output = io.BytesIO()
+    document.save(output)
+    output.name = "resume.docx"
+    output.seek(0)
+    return output
+
+
+class ResumeExtractionTest(TestCase):
+    def test_valid_pdf_is_read(self):
+        resume = io.BytesIO(_text_pdf())
+        resume.name = "resume.pdf"
+        self.assertIn("Python and Django", extract_resume_text(resume))
+
+    def test_valid_docx_is_read(self):
+        self.assertIn("Python and Django", extract_resume_text(_docx_bytes()))
+
+    def test_unsupported_format_is_rejected(self):
+        resume = io.BytesIO(b"legacy document")
+        resume.name = "resume.doc"
+        with self.assertRaises(ResumeExtractionError):
+            extract_resume_text(resume)
+
+    def test_corrupt_and_empty_documents_are_rejected(self):
+        corrupt = io.BytesIO(b"%PDF-1.4 not a real document")
+        corrupt.name = "resume.pdf"
+        with self.assertRaises(ResumeExtractionError):
+            extract_resume_text(corrupt)
+
+        empty_pdf = io.BytesIO()
+        PdfWriter().write(empty_pdf)
+        empty_pdf.name = "empty.pdf"
+        with self.assertRaises(ResumeExtractionError):
+            extract_resume_text(empty_pdf)
+
+        corrupt_docx = io.BytesIO(b"PK but not a zip")
+        corrupt_docx.name = "resume.docx"
+        with self.assertRaises(ResumeExtractionError):
+            extract_resume_text(corrupt_docx)
+
+    def test_scanned_or_image_only_pdf_is_reported_as_unreadable(self):
+        output = io.BytesIO()
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        writer.write(output)
+        output.name = "scanned.pdf"
+        output.seek(0)
+        with self.assertRaisesRegex(ResumeExtractionError, "No readable text"):
+            extract_resume_text(output)
+
+
+class ResumeMatchingTest(TestCase):
+    def test_matching_is_case_insensitive_and_score_is_bounded(self):
+        job = JobRequirements(
+            role="Backend Engineer",
+            required_skills=["Python", "PostgreSQL"],
+            preferred_skills=["Django"],
+        )
+        resume = ResumeData(skills=["python", "django"])
+        result = calculate_match(job, resume)
+        self.assertEqual(result["matching_skills"], ["Python", "Django"])
+        self.assertEqual(result["missing_skills"], ["PostgreSQL"])
+        self.assertGreaterEqual(result["score"], 0)
+        self.assertLessEqual(result["score"], 100)
+
+    def test_unknown_experience_and_education_are_not_failures(self):
+        job = JobRequirements(
+            required_skills=["Python"],
+            minimum_experience=3,
+            education_requirement=["Computer Science"],
+        )
+        result = calculate_match(job, ResumeData(skills=["Python"]))
+        self.assertIsNone(result["experience_met"])
+        self.assertIsNone(result["education_met"])
+        self.assertEqual([factor["name"] for factor in result["score_factors"]], ["Required skills"])
+        self.assertEqual(result["score"], 100)
+
+
+class ResumeAIServiceTest(TestCase):
+    def _client(self, content):
+        client = Mock()
+        client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
+        )
+        return client
+
+    def test_structured_job_response_is_validated(self):
+        client = self._client(json.dumps({"role": "Engineer", "required_skills": ["Python"]}))
+        result = parse_job_description("Python engineer with backend experience.", client=client)
+        self.assertEqual(result.role, "Engineer")
+        self.assertEqual(result.required_skills, ["Python"])
+
+    def test_malformed_and_invalid_responses_are_safe_errors(self):
+        with self.assertRaises(AIServiceError):
+            parse_job_description("A valid description for an engineer.", client=self._client("not json"))
+
+        invalid = json.dumps({"minimum_experience": -1})
+        with self.assertRaises(AIServiceError):
+            parse_job_description("A valid description for an engineer.", client=self._client(invalid))
+
+    @override_settings(GROQ_API_KEY=None)
+    def test_missing_api_key_is_reported_without_initialization_failure(self):
+        from applications.services.resume_ai import get_groq_client
+
+        with self.assertRaises(AIConfigurationError):
+            get_groq_client()
+
+    def test_provider_authentication_failure_is_sanitized(self):
+        class AuthError(Exception):
+            status_code = 401
+
+        client = Mock()
+        client.chat.completions.create.side_effect = AuthError("secret provider payload")
+        with self.assertRaisesRegex(AIServiceError, "credentials"):
+            parse_job_description("A valid description for an engineer.", client=client)
+
+    @override_settings(GROQ_MODEL="gpt-oss:120b")
+    def test_existing_gpt_oss_alias_is_translated_to_groq_model_id(self):
+        self.assertEqual(get_configured_model(), "openai/gpt-oss-120b")
+
+    @override_settings(GROQ_MODEL="openai/gpt-oss-120b")
+    def test_canonical_gpt_oss_model_id_is_preserved(self):
+        self.assertEqual(get_configured_model(), "openai/gpt-oss-120b")
+
+    @override_settings(GROQ_MODEL="gpt-oss:120b")
+    def test_ai_request_sends_groq_canonical_model_id(self):
+        client = self._client(json.dumps({"role": "Engineer"}))
+        parse_job_description("Python engineer with backend experience.", client=client)
+        self.assertEqual(
+            client.chat.completions.create.call_args.kwargs["model"],
+            "openai/gpt-oss-120b",
+        )
+
+    def test_provider_rate_limit_model_and_timeout_errors_are_sanitized(self):
+        for status_code, expected in ((429, "rate limit"), (404, "model"), (400, "model")):
+            class ProviderError(Exception):
+                pass
+
+            ProviderError.status_code = status_code
+            client = Mock()
+            client.chat.completions.create.side_effect = ProviderError("private payload")
+            with self.assertRaisesRegex(AIServiceError, expected):
+                parse_job_description("A valid description for an engineer.", client=client)
+
+        class ProviderTimeout(Exception):
+            pass
+
+        timeout_client = Mock()
+        timeout_client.chat.completions.create.side_effect = ProviderTimeout("private payload")
+        with self.assertRaisesRegex(AIServiceError, "timed out"):
+            parse_job_description("A valid description for an engineer.", client=timeout_client)
+
+    @patch("applications.services.resume_pipeline.generate_narrative")
+    @patch("applications.services.resume_pipeline.parse_resume")
+    @patch("applications.services.resume_pipeline.parse_job_description")
+    @patch("applications.services.resume_pipeline.extract_resume_text", return_value="resume text")
+    def test_pipeline_returns_validated_structured_result(
+        self,
+        extract_text,
+        parse_job,
+        parse_resume_data,
+        narrative,
+    ):
+        parse_job.return_value = JobRequirements(required_skills=["Python"])
+        parse_resume_data.return_value = ResumeData(skills=["python"])
+        from applications.services.resume_ai import AnalysisNarrative
+
+        narrative.return_value = AnalysisNarrative(
+            final_verdict="Python is evidenced.",
+            improvement_suggestions=["Add measurable outcomes."],
+        )
+        result = run_resume_analysis(io.BytesIO(b"unused"), "A sufficiently detailed job description.", client=Mock())
+        self.assertEqual(result["match_score"], 100)
+        self.assertEqual(result["matching_skills"], ["Python"])
+        self.assertEqual(result["final_verdict"], "Python is evidenced.")
+
+
+def _analysis_result():
+    return {
+        "parsed_resume": {
+            "name": "Candidate",
+            "email": "candidate@example.com",
+            "phone": None,
+            "total_experience_years": 2,
+            "experiences": [],
+            "skills": ["Python"],
+            "education": [],
+            "projects": [],
+            "certifications": [],
+        },
+        "parsed_job": {
+            "role": "Engineer",
+            "required_skills": ["Python"],
+            "preferred_skills": [],
+            "minimum_experience": None,
+            "education_requirement": [],
+            "responsibilities": [],
+        },
+        "match_score": 100,
+        "matching_skills": ["Python"],
+        "missing_skills": [],
+        "experience_analysis": {"summary": "", "requirement": None, "evidence": "", "assessment": "unknown"},
+        "education_analysis": {"summary": "", "requirement": None, "evidence": "", "assessment": "unknown"},
+        "project_analysis": [],
+        "score_factors": [{"name": "Required skills", "score": 100, "weight": 0.55}],
+        "improvement_suggestions": ["Emphasize Python outcomes."],
+        "final_verdict": "The resume shows evidence of Python experience for this role.",
+    }
+
+
+class ResumeAnalysisFlowTest(TestCase):
+    def setUp(self):
+        self.client = _https_client()
+        self.user = User.objects.create_user(
+            username="analysis_user",
+            email="analysis@example.com",
+            password="AnalysisPassword123!",
+        )
+        self.other_user = User.objects.create_user(
+            username="other_analysis_user",
+            email="other-analysis@example.com",
+            password="AnalysisPassword123!",
+        )
+        self.client.login(username="analysis_user", password="AnalysisPassword123!")
+        self.description = "Looking for a Python engineer to build reliable backend services."
+
+    def test_page_and_sidebar_are_protected_and_visible(self):
+        anonymous = _https_client()
+        response = anonymous.get(reverse("resume_analysis"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response.url)
+
+        response = self.client.get(reverse("resume_analysis"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Resume Analysis")
+        self.assertContains(response, "Analyze Resume")
+
+    @patch("applications.views.run_resume_analysis")
+    def test_owner_can_submit_and_view_persisted_analysis(self, run_analysis):
+        run_analysis.return_value = _analysis_result()
+        upload = SimpleUploadedFile(
+            "resume.pdf",
+            _text_pdf(),
+            content_type="application/pdf",
+        )
+        response = self.client.post(
+            reverse("resume_analysis_submit"),
+            {"resume_file": upload, "job_description": self.description},
+        )
+        self.assertEqual(response.status_code, 302)
+        analysis = ResumeAnalysis.objects.get(user=self.user)
+        self.assertEqual(analysis.status, "completed")
+        self.assertEqual(analysis.match_score, 100)
+        detail = self.client.get(response.url)
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Overall Match Score")
+        self.assertContains(detail, "Python")
+        analysis.delete()
+
+    @patch("applications.views.run_resume_analysis")
+    def test_existing_application_resume_can_be_reused(self, run_analysis):
+        run_analysis.return_value = _analysis_result()
+        application = _make_app(self.user, company="Reusable Resume Co")
+        application.resume.save("existing.pdf", ContentFile(_text_pdf()), save=True)
+        response = self.client.post(
+            reverse("resume_analysis_submit"),
+            {
+                "existing_application": application.pk,
+                "job_description": self.description,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        analysis = ResumeAnalysis.objects.get(user=self.user)
+        self.assertEqual(analysis.source_application_id, application.pk)
+        self.assertFalse(bool(analysis.resume))
+        analysis.delete()
+        application.resume.delete(save=False)
+
+    @patch("applications.views.run_resume_analysis")
+    def test_analysis_failure_is_persisted_without_internal_details(self, run_analysis):
+        run_analysis.side_effect = ResumeAnalysisError("The AI provider timed out. Please try again.")
+        upload = SimpleUploadedFile("resume.pdf", _text_pdf(), content_type="application/pdf")
+        response = self.client.post(
+            reverse("resume_analysis_submit"),
+            {"resume_file": upload, "job_description": self.description},
+        )
+        self.assertEqual(response.status_code, 302)
+        analysis = ResumeAnalysis.objects.get(user=self.user)
+        self.assertEqual(analysis.status, "failed")
+        self.assertContains(self.client.get(response.url), "AI provider timed out")
+        analysis.delete()
+
+    def test_invalid_upload_and_empty_description_are_rejected(self):
+        upload = SimpleUploadedFile("resume.exe", b"MZ", content_type="application/octet-stream")
+        response = self.client.post(
+            reverse("resume_analysis_submit"),
+            {"resume_file": upload, "job_description": self.description},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Only PDF and DOCX resumes are supported.")
+        self.assertFalse(ResumeAnalysis.objects.filter(user=self.user).exists())
+
+        upload = SimpleUploadedFile("resume.pdf", _text_pdf(), content_type="application/pdf")
+        response = self.client.post(
+            reverse("resume_analysis_submit"),
+            {"resume_file": upload, "job_description": ""},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Paste a job description")
+
+    @patch("applications.views.run_resume_analysis", return_value=_analysis_result())
+    def test_other_users_cannot_view_or_delete_analysis(self, run_analysis):
+        upload = SimpleUploadedFile("resume.pdf", _text_pdf(), content_type="application/pdf")
+        self.client.post(
+            reverse("resume_analysis_submit"),
+            {"resume_file": upload, "job_description": self.description},
+        )
+        analysis = ResumeAnalysis.objects.get(user=self.user)
+        other_client = _https_client()
+        other_client.login(username="other_analysis_user", password="AnalysisPassword123!")
+        self.assertEqual(
+            other_client.get(reverse("resume_analysis_detail", kwargs={"pk": analysis.pk})).status_code,
+            404,
+        )
+        self.assertEqual(
+            other_client.post(reverse("resume_analysis_delete", kwargs={"pk": analysis.pk})).status_code,
+            404,
+        )
+        self.assertTrue(ResumeAnalysis.objects.filter(pk=analysis.pk).exists())
+        analysis.delete()

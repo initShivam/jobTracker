@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Resume Analysis{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-12">
+  <div class="bg-white rounded-2xl border border-rose-200/80 shadow-card p-6 sm:p-8 text-center">
+    <div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mx-auto text-xl font-bold">!</div>
+    <h1 class="mt-5 text-xl font-extrabold text-slate-900">Delete this analysis?</h1>
+    <p class="mt-2 text-sm text-slate-500">The saved analysis and any resume copy uploaded for it will be removed. Existing application resumes are not affected.</p>
+    <form method="post" class="mt-6 flex items-center justify-center gap-3">
+      {% csrf_token %}
+      <a href="{% url 'resume_analysis_detail' analysis.pk %}" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-semibold no-underline transition">Cancel</a>
+      <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold border-0 cursor-pointer transition">Delete permanently</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
