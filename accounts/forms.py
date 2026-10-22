@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
 
+from applications.validators import validate_resume_upload
+
 from .models import Profile
 
 
@@ -68,6 +70,7 @@ class ProfileForm(forms.ModelForm):
 
         fields = [
             "profile_picture",
+            "resume",
             "phone_number",
             "date_of_birth",
             "address",
@@ -78,6 +81,7 @@ class ProfileForm(forms.ModelForm):
         ]
 
         widgets = {
+            "resume": forms.FileInput(attrs={"accept": ".pdf,.docx"}),
             "date_of_birth": forms.DateInput(
                 attrs={
                     "type": "date",
@@ -105,3 +109,10 @@ class ProfileForm(forms.ModelForm):
 
             if name not in ["date_of_birth", "address", "bio"]:
                 field.widget.attrs["class"] = "form-control"
+
+    def clean_resume(self):
+        resume = self.cleaned_data.get("resume")
+        # Editing other profile details must not reopen an existing upload.
+        if "resume" in self.changed_data:
+            return validate_resume_upload(resume)
+        return resume

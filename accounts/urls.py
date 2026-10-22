@@ -5,6 +5,7 @@ from .views import (
     UserLoginView,
     UserLogoutView,
     ProfileView,
+    ProfileResumeDownloadView,
     UserPasswordChangeView,
 )
 from django.contrib.auth.views import (
@@ -20,6 +21,11 @@ urlpatterns = [
     path("login/", UserLoginView.as_view(), name="login"),
     path("logout/", UserLogoutView.as_view(), name="logout"),
     path("profile/", ProfileView.as_view(), name="profile"),
+    path(
+        "profile/resume/",
+        ProfileResumeDownloadView.as_view(),
+        name="profile_resume_download",
+    ),
     path("password-change/", UserPasswordChangeView.as_view(), name="password_change"),
     path(
     "password-reset/",

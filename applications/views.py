@@ -21,6 +21,7 @@ import os
 from .forms import JobApplicationForm, ResumeAnalysisForm
 from .models import JobApplication, ResumeAnalysis
 from .services.resume_ai import ResumeAnalysisError
+from .services.resume_extractor import ResumeExtractionError
 from .services.resume_pipeline import run_resume_analysis
 
 
@@ -305,6 +306,9 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
     def form_valid(self, form):
         uploaded = form.cleaned_data.get("resume_file")
         existing_application = form.cleaned_data.get("existing_application")
+        source_profile = (
+            form.profile if form.cleaned_data["resume_source"] == "profile" else None
+        )
         # Lock the owner row for the short creation transaction so two browser
         # submissions cannot both pass the processing check concurrently.
         with transaction.atomic():
@@ -325,17 +329,21 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
             analysis = form.save(commit=False)
             analysis.user = owner
             analysis.source_application = existing_application
+            analysis.source_profile = source_profile
             analysis.resume = uploaded
             analysis.status = "processing"
             analysis.save()
 
-        resume_source = analysis.resume if uploaded else existing_application.resume
+        if source_profile is not None:
+            resume_source = source_profile.resume
+        else:
+            resume_source = analysis.resume if uploaded else existing_application.resume
         try:
             result = run_resume_analysis(
                 resume_source,
                 analysis.job_description,
             )
-        except ResumeAnalysisError as exc:
+        except (ResumeAnalysisError, ResumeExtractionError) as exc:
             analysis.status = "failed"
             analysis.error_message = str(exc)
             analysis.save(update_fields=["status", "error_message", "updated_at"])
@@ -350,6 +358,8 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
             analysis.save(update_fields=["status", "error_message", "updated_at"])
             messages.error(self.request, analysis.error_message)
             return redirect("resume_analysis_detail", pk=analysis.pk)
+        finally:
+            resume_source.close()
 
         for field in (
             "parsed_resume",

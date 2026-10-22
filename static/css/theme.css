@@ -1,0 +1,265 @@
+/* Shared palette for the CDN utilities in base, account and application templates.
+   Exact class selectors keep saturated CTAs, artwork and dark panels intact. */
+:root {
+  color-scheme: light;
+  --theme-page: #f8fafc;
+  --theme-panel: 255 255 255;
+  --theme-soft: #f1f5f9;
+  --theme-hover: #e2e8f0;
+  --theme-text: #0f172a;
+  --theme-border: #cbd5e1;
+  --theme-focus: #2563eb;
+}
+
+html.dark {
+  color-scheme: dark;
+  --theme-page: #0b1220;
+  --theme-panel: 17 27 46;
+  --theme-soft-rgb: 23 35 56;
+  --theme-hover-rgb: 34 50 75;
+  --theme-border-rgb: 52 68 94;
+  --theme-soft: rgb(var(--theme-soft-rgb));
+  --theme-hover: rgb(var(--theme-hover-rgb));
+  --theme-text: #f1f5f9;
+  --theme-secondary: #cbd5e1;
+  --theme-muted: #a8b5c9;
+  --theme-border: rgb(var(--theme-border-rgb));
+  --theme-control-border: #64748b;
+  --theme-focus: #93c5fd;
+  --theme-blue: 147 197 253;
+  --theme-indigo: 165 180 252;
+  --theme-emerald: 110 231 183;
+  --theme-teal: 94 234 212;
+  --theme-amber: 252 211 77;
+  --theme-rose: 253 164 175;
+  --theme-sky: 125 211 252;
+  --theme-violet: 196 181 253;
+  background-color: var(--theme-page);
+}
+
+/* Navbar switch: the script owns aria-checked and the accessible name. */
+html .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.75rem;
+  background-color: rgb(var(--theme-panel));
+  color: var(--theme-text);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+html .theme-toggle:hover { background-color: var(--theme-soft); }
+html .theme-toggle:focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: 3px;
+}
+html .theme-toggle :is(.theme-icon-moon, .theme-icon-sun) {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+html .theme-toggle .theme-icon-moon { display: block; }
+html .theme-toggle .theme-icon-sun { display: none; }
+html.dark .theme-toggle .theme-icon-moon { display: none; }
+html.dark .theme-toggle .theme-icon-sun { display: block; }
+@media (max-width: 639.98px) {
+  html .theme-toggle [data-theme-label] { display: none; }
+}
+
+/* Surfaces: retain opacity on glass headers and layered table backgrounds. */
+/* Beat the body's utility classes, while letting child panels use softer fills. */
+html.dark body[class] { background-color: var(--theme-page); background-image: none; color: var(--theme-text); }
+html.dark .bg-white { background-color: rgb(var(--theme-panel)); }
+html.dark .bg-white\/95 { background-color: rgb(var(--theme-panel) / 0.95); }
+html.dark .bg-white\/90 { background-color: rgb(var(--theme-panel) / 0.9); }
+html.dark .bg-white\/80 { background-color: rgb(var(--theme-panel) / 0.8); }
+html.dark .bg-white\/60 { background-color: rgb(var(--theme-panel) / 0.6); }
+html.dark .bg-slate-50 { background-color: var(--theme-soft); }
+html.dark .bg-slate-50\/50 { background-color: rgb(var(--theme-soft-rgb) / 0.5); }
+html.dark .bg-slate-50\/60 { background-color: rgb(var(--theme-soft-rgb) / 0.6); }
+html.dark .bg-slate-50\/70 { background-color: rgb(var(--theme-soft-rgb) / 0.7); }
+html.dark .bg-slate-50\/80 { background-color: rgb(var(--theme-soft-rgb) / 0.8); }
+html.dark .bg-slate-100 { background-color: var(--theme-hover); }
+html.dark .bg-slate-100\/70 { background-color: rgb(var(--theme-hover-rgb) / 0.7); }
+html.dark .bg-slate-100\/80 { background-color: rgb(var(--theme-hover-rgb) / 0.8); }
+html.dark .bg-slate-200 { background-color: var(--theme-border); }
+html.dark :is(.text-slate-800, .text-slate-900, .text-slate-950) { color: var(--theme-text); }
+html.dark :is(.text-slate-600, .text-slate-700) { color: var(--theme-secondary); }
+html.dark .text-slate-500 { color: var(--theme-muted); }
+/* Slate 300/400 and white already work on dark surfaces and promotional panels. */
+html.dark :is(.border-slate-50, .border-slate-100, .border-slate-200, .border-slate-300) { border-color: var(--theme-border); }
+html.dark .border-slate-200\/60 { border-color: rgb(var(--theme-border-rgb) / 0.6); }
+html.dark .border-slate-200\/70 { border-color: rgb(var(--theme-border-rgb) / 0.7); }
+html.dark .border-slate-200\/80 { border-color: rgb(var(--theme-border-rgb) / 0.8); }
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--theme-border); }
+html.dark .shadow-card { box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.6); }
+
+/* Status/link families. Only pale fills and dark foregrounds are translated. */
+html.dark :is(.bg-blue-50, .bg-blue-100, .bg-brand-50, .bg-brand-100) { background-color: rgb(var(--theme-blue) / 0.12); }
+html.dark .bg-blue-50\/70 { background-color: rgb(var(--theme-blue) / 0.09); }
+html.dark :is(.text-blue-500, .text-blue-600, .text-blue-700, .text-blue-800, .text-brand-500, .text-brand-600, .text-brand-700) { color: rgb(var(--theme-blue)); }
+html.dark :is(.border-blue-100, .border-blue-100\/80, .border-blue-200, .border-blue-200\/60, .border-blue-200\/70, .border-blue-200\/80, .border-brand-100) { border-color: rgb(var(--theme-blue) / 0.35); }
+html.dark .ring-blue-100 { --tw-ring-color: rgb(var(--theme-blue) / 0.3); }
+
+html.dark :is(.bg-indigo-50, .bg-indigo-100) { background-color: rgb(var(--theme-indigo) / 0.12); }
+html.dark :is(.bg-indigo-50\/60, .bg-indigo-50\/70) { background-color: rgb(var(--theme-indigo) / 0.09); }
+html.dark :is(.text-indigo-600, .text-indigo-700, .text-indigo-800) { color: rgb(var(--theme-indigo)); }
+html.dark :is(.border-indigo-50, .border-indigo-100, .border-indigo-200) { border-color: rgb(var(--theme-indigo) / 0.35); }
+
+html.dark :is(.bg-emerald-50, .bg-emerald-100) { background-color: rgb(var(--theme-emerald) / 0.12); }
+html.dark .bg-emerald-50\/70 { background-color: rgb(var(--theme-emerald) / 0.09); }
+html.dark :is(.text-emerald-500, .text-emerald-600, .text-emerald-700, .text-emerald-800) { color: rgb(var(--theme-emerald)); }
+html.dark :is(.border-emerald-100, .border-emerald-200, .border-emerald-200\/70, .border-emerald-200\/80) { border-color: rgb(var(--theme-emerald) / 0.35); }
+
+html.dark :is(.bg-teal-50, .bg-teal-100) { background-color: rgb(var(--theme-teal) / 0.12); }
+html.dark :is(.text-teal-500, .text-teal-600, .text-teal-700, .text-teal-800) { color: rgb(var(--theme-teal)); }
+html.dark :is(.border-teal-100, .border-teal-200) { border-color: rgb(var(--theme-teal) / 0.35); }
+
+html.dark :is(.bg-amber-50, .bg-amber-100) { background-color: rgb(var(--theme-amber) / 0.12); }
+html.dark :is(.text-amber-500, .text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900) { color: rgb(var(--theme-amber)); }
+html.dark :is(.border-amber-100, .border-amber-200, .border-amber-200\/70, .border-amber-200\/80) { border-color: rgb(var(--theme-amber) / 0.35); }
+
+html.dark :is(.bg-rose-50, .bg-rose-100) { background-color: rgb(var(--theme-rose) / 0.12); }
+html.dark .bg-rose-50\/70 { background-color: rgb(var(--theme-rose) / 0.09); }
+html.dark :is(.text-rose-500, .text-rose-600, .text-rose-700, .text-rose-800, .text-rose-900) { color: rgb(var(--theme-rose)); }
+html.dark :is(.border-rose-100, .border-rose-200, .border-rose-200\/70, .border-rose-200\/80) { border-color: rgb(var(--theme-rose) / 0.35); }
+
+html.dark :is(.bg-sky-50, .bg-sky-100) { background-color: rgb(var(--theme-sky) / 0.12); }
+html.dark :is(.text-sky-500, .text-sky-600, .text-sky-700, .text-sky-800) { color: rgb(var(--theme-sky)); }
+html.dark :is(.border-sky-100, .border-sky-200, .border-sky-200\/70, .border-sky-200\/80) { border-color: rgb(var(--theme-sky) / 0.35); }
+
+html.dark :is(.bg-violet-50, .bg-violet-100) { background-color: rgb(var(--theme-violet) / 0.12); }
+html.dark :is(.text-violet-500, .text-violet-600, .text-violet-700, .text-violet-800) { color: rgb(var(--theme-violet)); }
+html.dark :is(.border-violet-100, .border-violet-200) { border-color: rgb(var(--theme-violet) / 0.35); }
+
+/* Interaction states follow their base mappings, including translucent rows. */
+html.dark :is(.hover\:bg-slate-50, .hover\:bg-slate-50\/70, .hover\:bg-slate-50\/80, .hover\:bg-slate-100, .hover\:bg-slate-100\/70):hover { background-color: var(--theme-hover); }
+html.dark .hover\:bg-slate-200:hover { background-color: var(--theme-border); }
+html.dark :is(.hover\:bg-blue-50, .hover\:bg-blue-50\/70, .hover\:bg-blue-100):hover { background-color: rgb(var(--theme-blue) / 0.2); }
+html.dark :is(.hover\:bg-emerald-50, .hover\:bg-emerald-100):hover { background-color: rgb(var(--theme-emerald) / 0.2); }
+html.dark :is(.hover\:bg-amber-50, .hover\:bg-amber-100):hover { background-color: rgb(var(--theme-amber) / 0.2); }
+html.dark :is(.hover\:bg-rose-50, .hover\:bg-rose-100):hover { background-color: rgb(var(--theme-rose) / 0.2); }
+html.dark :is(.hover\:text-slate-600, .hover\:text-slate-900):hover { color: var(--theme-text); }
+html.dark :is(.hover\:text-blue-600, .hover\:text-blue-700, .hover\:text-blue-800, .hover\:text-brand-600):hover { color: #bfdbfe; }
+html.dark :is(.hover\:text-indigo-600, .hover\:text-indigo-700):hover { color: #c7d2fe; }
+html.dark :is(.hover\:text-emerald-700, .hover\:text-emerald-800):hover { color: #a7f3d0; }
+html.dark .hover\:text-amber-700:hover { color: #fde68a; }
+html.dark .hover\:text-rose-700:hover { color: #fecdd3; }
+html.dark :is(.hover\:border-blue-200, .hover\:border-blue-300, .hover\:border-blue-400, .hover\:border-brand-100):hover { border-color: rgb(var(--theme-blue) / 0.65); }
+html.dark :is(.hover\:border-indigo-100, .hover\:border-indigo-300):hover { border-color: rgb(var(--theme-indigo) / 0.65); }
+html.dark .hover\:border-emerald-100:hover { border-color: rgb(var(--theme-emerald) / 0.65); }
+html.dark :is(.hover\:border-amber-100, .hover\:border-amber-300):hover { border-color: rgb(var(--theme-amber) / 0.65); }
+html.dark .hover\:border-rose-300:hover { border-color: rgb(var(--theme-rose) / 0.65); }
+html.dark .group:hover .group-hover\:text-blue-600 { color: rgb(var(--theme-blue)); }
+html.dark .group:hover .group-hover\:text-sky-500 { color: rgb(var(--theme-sky)); }
+html.dark .group:hover .group-hover\:text-amber-500 { color: rgb(var(--theme-amber)); }
+html.dark .group:hover .group-hover\:text-emerald-500 { color: rgb(var(--theme-emerald)); }
+html.dark .group:hover .group-hover\:text-teal-500 { color: rgb(var(--theme-teal)); }
+html.dark .group:hover .group-hover\:text-rose-500 { color: rgb(var(--theme-rose)); }
+/* Preserve the landing feature icons' saturated hover fills and white text. */
+html.dark .group:hover .group-hover\:text-white { color: #fff; }
+
+/* Native controls, including Django widgets without utility backgrounds. */
+html.dark :is(input, textarea, select):not([type="checkbox"], [type="radio"], [type="hidden"], [type="submit"], [type="button"], [type="reset"], [type="range"], [type="color"]) {
+  background-color: var(--theme-soft);
+  color: var(--theme-text);
+  border-color: var(--theme-control-border);
+  caret-color: var(--theme-focus);
+}
+html.dark :is(input, textarea)::placeholder,
+html.dark :is(.placeholder\:text-slate-400, .placeholder-slate-400)::placeholder {
+  color: var(--theme-muted);
+  opacity: 1;
+}
+html.dark :is(select option, select optgroup) { background-color: rgb(var(--theme-panel)); color: var(--theme-text); }
+html.dark input:is([type="checkbox"], [type="radio"]):not(:checked) {
+  background-color: var(--theme-soft);
+  border-color: var(--theme-control-border);
+}
+html.dark input:is([type="checkbox"], [type="radio"]):checked {
+  color: #2563eb;
+  background-color: #2563eb;
+  border-color: var(--theme-focus);
+}
+html.dark input[type="file"]::file-selector-button {
+  background-color: var(--theme-hover);
+  color: var(--theme-text);
+  border: 1px solid var(--theme-control-border);
+  border-radius: 0.375rem;
+}
+html.dark input[type="file"]::file-selector-button:hover { background-color: var(--theme-border); }
+html.dark .focus\:bg-white:focus { background-color: rgb(var(--theme-panel)); }
+html.dark .focus\:border-blue-600:focus { border-color: var(--theme-focus); }
+html.dark :is(.focus\:ring-blue-400, .focus\:ring-blue-500, .focus\:ring-blue-600, .focus\:ring-blue-600\/20):focus { --tw-ring-color: var(--theme-focus); }
+html.dark .focus\:ring-indigo-500:focus { --tw-ring-color: rgb(var(--theme-indigo)); }
+html.dark :is(.focus\:ring-offset-2, .ring-offset-2) { --tw-ring-offset-color: var(--theme-page); }
+/* These !important declarations counter the embedded form styles only. */
+html.dark :is(.form-control-styled, .form-select-styled):hover { border-color: var(--theme-control-border) !important; }
+html.dark :is(.form-control-styled, .form-select-styled):focus {
+  background-color: rgb(var(--theme-panel)) !important;
+  border-color: var(--theme-focus) !important;
+  box-shadow: 0 0 0 2px var(--theme-focus) !important;
+}
+html.dark :is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: 3px;
+}
+html.dark :is(.form-control-styled, .form-select-styled):focus-visible {
+  outline: 2px solid var(--theme-focus) !important;
+}
+html.dark input:autofill {
+  box-shadow: 0 0 0 1000px var(--theme-soft) inset;
+  -webkit-text-fill-color: var(--theme-text);
+  caret-color: var(--theme-focus);
+}
+html.dark :is(.selection\:bg-blue-100, .selection\:text-blue-900)::selection,
+html.dark :is(.selection\:bg-blue-100, .selection\:text-blue-900) ::selection {
+  background-color: #1e40af;
+  color: #fff;
+}
+
+/* Pale gradients only: retain Tailwind's direction, positions and via stops.
+   Covers the sidebar summary and light hero surfaces, never 500+ CTA stops. */
+html.dark :is(.from-white, .from-slate-50) {
+  --tw-gradient-from: var(--theme-page) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(11 18 32 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+html.dark :is(.from-blue-50, .from-brand-50, .from-indigo-50) {
+  --tw-gradient-from: #172b49 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(23 43 73 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+html.dark :is(.via-white, .via-slate-50, .via-blue-50, .via-indigo-50, .via-indigo-50\/50) {
+  --tw-gradient-to: rgb(30 35 62 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), #1e233e var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+html.dark :is(.to-white, .to-slate-50, .to-blue-50, .to-blue-50\/30, .to-brand-50, .to-indigo-50) {
+  --tw-gradient-to: var(--theme-page) var(--tw-gradient-to-position);
+}
+html.dark .custom-dashed-line { background-image: linear-gradient(to right, var(--theme-border) 50%, transparent 0%); }
+
+/* The testimonial initials are avatars, not status badges. */
+html.dark #reviews .rounded-full.bg-brand-100 { background-color: #dbeafe; color: #1d4ed8; }
+html.dark #reviews .rounded-full.bg-emerald-100 { background-color: #d1fae5; color: #047857; }
+html.dark #reviews .rounded-full.bg-indigo-100 { background-color: #e0e7ff; color: #4338ca; }
+html.dark .rounded-full.bg-white.border-white { background-color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  html.scroll-smooth { scroll-behavior: auto; }
+  html .theme-toggle { transition: none; }
+  html :is(.animate-bounce, .animate-ping, .animate-pulse, .pulse) { animation: none; }
+  html .sidebar-nav-item { transition: none !important; }
+  html #app-sidebar { transition: none; }
+}

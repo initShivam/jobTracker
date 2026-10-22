@@ -5,6 +5,7 @@
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
   <title>Job Tracker - Track Your Job Applications with Confidence</title>
+  <script src="{% static 'js/theme.js' %}"></script>
 
   <!-- Favicon -->
   <link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}">
@@ -20,6 +21,7 @@
   <!-- Tailwind Configuration -->
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
@@ -60,6 +62,7 @@
       background-repeat: repeat-x;
     }
   </style>
+  <link rel="stylesheet" href="{% static 'css/theme.css' %}">
 </head>
 
 <body class="bg-slate-50/70 text-slate-800 antialiased font-sans selection:bg-brand-500 selection:text-white relative overflow-x-hidden">
@@ -75,16 +78,16 @@
       <!-- Brand Logo -->
       <a class="flex items-center gap-3 group"
          href="{% url 'landing' %}">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-brand-500/30 group-hover:scale-105 transition-transform duration-200">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-500 hidden sm:flex items-center justify-center text-white shadow-md shadow-brand-500/30 group-hover:scale-105 transition-transform duration-200">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
           </svg>
         </div>
-        <span class="text-xl font-bold tracking-tight text-slate-900">Job<span class="text-brand-600">Tracker</span></span>
+        <span class="text-base sm:text-xl font-bold tracking-tight text-slate-900">Job<span class="text-brand-600">Tracker</span></span>
       </a>
 
       <!-- Desktop Navigation -->
-      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+      <nav class="hidden xl:flex items-center gap-8 text-sm font-medium text-slate-600">
         <a class="text-brand-600 font-semibold transition-colors" href="#home">Home</a>
         <a class="hover:text-brand-600 transition-colors" href="#features">Features</a>
         <a class="hover:text-brand-600 transition-colors" href="#how-it-works">How It Works</a>
@@ -93,25 +96,26 @@
       </nav>
 
       <!-- CTA Buttons — auth-aware -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5 sm:gap-3">
+        {% include "includes/theme_toggle.html" %}
         {% if user.is_authenticated %}
-          <a class="px-5 py-2.5 text-sm font-semibold text-slate-700 hover:text-brand-600 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all duration-200"
+          <a class="px-2 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:text-brand-600 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all duration-200"
              href="{% url 'dashboard' %}">
             Dashboard
           </a>
           <form method="post" action="{% url 'logout' %}" class="m-0">
             {% csrf_token %}
             <button type="submit"
-                    class="px-5 py-2.5 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-md shadow-brand-500/25 hover:shadow-brand-500/40 rounded-xl transition-all duration-200 transform hover:-translate-y-0.5">
+                    class="px-2 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-md shadow-brand-500/25 hover:shadow-brand-500/40 rounded-xl transition-all duration-200 transform hover:-translate-y-0.5">
               Logout
             </button>
           </form>
         {% else %}
-          <a class="px-5 py-2.5 text-sm font-semibold text-slate-700 hover:text-brand-600 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all duration-200"
+          <a class="px-2 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:text-brand-600 border border-slate-200 rounded-xl hover:bg-slate-50 transition-all duration-200"
              href="{% url 'login' %}">
             Login
           </a>
-          <a class="px-5 py-2.5 text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-md shadow-brand-500/25 hover:shadow-brand-500/40 rounded-xl transition-all duration-200 transform hover:-translate-y-0.5"
+          <a class="px-2 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-md shadow-brand-500/25 hover:shadow-brand-500/40 rounded-xl transition-all duration-200 transform hover:-translate-y-0.5"
              href="{% url 'register' %}">
             Register
           </a>

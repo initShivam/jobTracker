@@ -357,13 +357,17 @@
     };
 
     const backgroundColors = labels.map(label => colorMap[label] || "#3b82f6");
+    const charts = [];
+    const chartColors = () => document.documentElement.dataset.theme === 'dark'
+      ? { panel: '#111b2e', legend: '#cbd5e1', x: '#cbd5e1', y: '#a8b5c9', grid: '#34445e' }
+      : { panel: '#ffffff', legend: '#475569', x: '#64748b', y: '#94a3b8', grid: '#f1f5f9' };
 
     // =========================
     // Pie / Donut Chart
     // =========================
     const pieCanvas = document.getElementById("pieChart");
     if (pieCanvas) {
-      new Chart(pieCanvas, {
+      charts.push(new Chart(pieCanvas, {
         type: "doughnut",
         data: {
           labels: labels,
@@ -371,7 +375,7 @@
             data: values,
             backgroundColor: backgroundColors,
             borderWidth: 2,
-            borderColor: "#ffffff",
+            borderColor: () => chartColors().panel,
             hoverOffset: 4
           }]
         },
@@ -392,12 +396,12 @@
                   size: 12,
                   weight: '500'
                 },
-                color: '#475569'
+                color: () => chartColors().legend
               }
             }
           }
         }
-      });
+      }));
     }
 
     // =========================
@@ -405,7 +409,7 @@
     // =========================
     const barCanvas = document.getElementById("barChart");
     if (barCanvas) {
-      new Chart(barCanvas, {
+      charts.push(new Chart(barCanvas, {
         type: "bar",
         data: {
           labels: labels,
@@ -425,14 +429,14 @@
               beginAtZero: true,
               ticks: {
                 precision: 0,
-                color: '#94a3b8',
+                color: () => chartColors().y,
                 font: {
                   family: "'Plus Jakarta Sans', Inter, sans-serif",
                   size: 11
                 }
               },
               grid: {
-                color: '#f1f5f9'
+                color: () => chartColors().grid
               },
               border: {
                 dash: [4, 4]
@@ -440,7 +444,7 @@
             },
             x: {
               ticks: {
-                color: '#64748b',
+                color: () => chartColors().x,
                 font: {
                   family: "'Plus Jakarta Sans', Inter, sans-serif",
                   size: 12,
@@ -458,8 +462,11 @@
             }
           }
         }
-      });
+      }));
     }
+    window.addEventListener('themechange', () => {
+      charts.forEach(chart => chart.update('none'));
+    });
   });
 </script>
 {% endblock %}

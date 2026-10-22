@@ -24,7 +24,7 @@
     <section class="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
       <div class="px-6 sm:px-8 py-5 border-b border-slate-100">
         <h2 class="text-lg font-bold text-slate-900">Start an analysis</h2>
-        <p class="mt-1 text-xs text-slate-500">Use a new PDF/DOCX upload or reuse a resume already attached to one of your applications.</p>
+        <p class="mt-1 text-xs text-slate-500">Use your profile resume, upload a different PDF/DOCX, or reuse an application resume.</p>
       </div>
 
       <form method="post" action="{% url 'resume_analysis_submit' %}" enctype="multipart/form-data" id="resume-analysis-form" class="p-6 sm:p-8 space-y-6">
@@ -36,7 +36,32 @@
           </div>
         {% endif %}
 
-        <div>
+        <fieldset class="space-y-3">
+          <legend class="text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2">Resume source</legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {% for value, label in form.resume_source.field.choices %}
+              <label for="resume-source-{{ value }}" class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm font-semibold text-slate-700 cursor-pointer hover:border-indigo-300 transition">
+                <input type="radio" id="resume-source-{{ value }}" name="{{ form.resume_source.html_name }}" value="{{ value }}" {% if form.resume_source.value == value %}checked{% endif %} class="accent-indigo-600 shrink-0" aria-controls="resume-panel-{{ value }}" required>
+                <span>{{ label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          {% if form.resume_source.errors %}<p class="text-xs font-medium text-rose-600" role="alert">{{ form.resume_source.errors|striptags }}</p>{% endif %}
+        </fieldset>
+
+        <div id="resume-panel-profile" class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 space-y-2">
+          {% if form.profile_resume_filename %}
+            <p class="text-sm font-semibold text-slate-800 break-all">Profile resume: {{ form.profile_resume_filename }}</p>
+            <p class="text-xs text-slate-500">This file will be read privately without creating another copy. Paste a job description below to analyze it.</p>
+            <a href="{% url 'profile' %}" class="inline-flex text-xs font-semibold text-indigo-600 hover:text-indigo-700">Manage profile resume</a>
+          {% else %}
+            <p class="text-sm font-semibold text-slate-800">Your profile has no resume.</p>
+            <p class="text-xs text-slate-500">Upload one to your profile, or select Upload a Different Resume.</p>
+            <a href="{% url 'profile' %}" class="inline-flex px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold no-underline">Upload a resume on my profile</a>
+          {% endif %}
+        </div>
+
+        <div id="resume-panel-upload">
           <label for="{{ form.resume_file.id_for_label }}" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2">Upload a resume</label>
           <div class="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-5 hover:border-indigo-300 transition">
             <div class="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -56,11 +81,8 @@
           {% if form.resume_file.errors %}<p class="mt-2 text-xs font-medium text-rose-600">{{ form.resume_file.errors|striptags }}</p>{% endif %}
         </div>
 
-        {% if form.existing_application.field.queryset.exists %}
-        <div class="relative flex items-center gap-3 text-[11px] uppercase tracking-wider font-bold text-slate-400">
-          <span class="h-px bg-slate-200 flex-1"></span><span>or reuse existing resume</span><span class="h-px bg-slate-200 flex-1"></span>
-        </div>
-        <div>
+        <div id="resume-panel-application">
+          {% if form.existing_application.field.queryset.exists %}
           <label for="{{ form.existing_application.id_for_label }}" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2">Existing application resume</label>
           <select id="{{ form.existing_application.id_for_label }}" name="{{ form.existing_application.html_name }}" class="w-full px-3.5 py-3 text-sm bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
             <option value="">Choose an existing uploaded resume</option>
@@ -68,9 +90,11 @@
               <option value="{{ application.pk }}" {% if form.existing_application.value|stringformat:'s' == application.pk|stringformat:'s' %}selected{% endif %}>{{ application.company }} — {{ application.role }} ({{ application.resume.name|slice:'8:' }})</option>
             {% endfor %}
           </select>
+          {% else %}
+            <p class="text-sm text-slate-500">None of your applications have a PDF or DOCX resume to reuse.</p>
+          {% endif %}
           {% if form.existing_application.errors %}<p class="mt-2 text-xs font-medium text-rose-600">{{ form.existing_application.errors|striptags }}</p>{% endif %}
         </div>
-        {% endif %}
 
         <div>
           <div class="flex items-center justify-between gap-3 mb-2">
@@ -124,7 +148,7 @@
       {% for analysis in analyses %}
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 sm:px-6 py-4 {% if not forloop.last %}border-b border-slate-100{% endif %}">
           <div class="min-w-0">
-            <a href="{% url 'resume_analysis_detail' analysis.pk %}" class="font-semibold text-slate-900 hover:text-indigo-600 no-underline transition">{% if analysis.source_application %}{{ analysis.source_application.company }} — {{ analysis.source_application.role }}{% else %}Uploaded resume analysis{% endif %}</a>
+            <a href="{% url 'resume_analysis_detail' analysis.pk %}" class="font-semibold text-slate-900 hover:text-indigo-600 no-underline transition">{% if analysis.source_profile_id %}Profile resume analysis{% elif analysis.source_application and analysis.source_application.user_id == request.user.pk %}{{ analysis.source_application.company }} — {{ analysis.source_application.role }}{% elif analysis.resume %}Uploaded resume analysis{% else %}Resume analysis{% endif %}</a>
             <p class="mt-1 text-xs text-slate-400 truncate">{{ analysis.created_at|date:"d M Y, h:i A" }} · {% if analysis.status == 'completed' %}Completed{% elif analysis.status == 'failed' %}Needs attention{% else %}Processing{% endif %}</p>
           </div>
           <div class="flex items-center gap-3 shrink-0">
@@ -148,6 +172,7 @@
 <script>
   document.addEventListener("DOMContentLoaded", function () {
     const form = document.getElementById("resume-analysis-form");
+    const sourceInputs = form.querySelectorAll('input[name="resume_source"]');
     const fileInput = document.getElementById("id_resume_file");
     const existingSelect = document.getElementById("id_existing_application");
     const fileName = document.getElementById("resume-file-name");
@@ -158,6 +183,27 @@
     const submitButton = document.getElementById("analyze-resume-button");
     const loading = document.getElementById("analysis-loading");
 
+    function updateSource() {
+      let selected = form.querySelector('input[name="resume_source"]:checked');
+      if (!selected) {
+        // Retain the source when an older client posts without resume_source.
+        const fallback = existingSelect && existingSelect.value ? "application" : "upload";
+        selected = document.getElementById(`resume-source-${fallback}`);
+        selected.checked = true;
+      }
+      sourceInputs.forEach(function (input) {
+        document.getElementById(`resume-panel-${input.value}`).hidden = input !== selected;
+      });
+      if (fileInput) {
+        fileInput.disabled = selected.value !== "upload";
+        fileInput.required = selected.value === "upload";
+      }
+      if (existingSelect) {
+        existingSelect.disabled = selected.value !== "application";
+        existingSelect.required = selected.value === "application";
+      }
+    }
+
     function updateDescriptionCount() {
       if (description && descriptionCount) descriptionCount.textContent = `${description.value.length.toLocaleString()} / 20,000`;
     }
@@ -167,16 +213,15 @@
         fileName.textContent = file.name;
         fileSize.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
         removeButton.classList.remove("hidden");
-      } else if (existingSelect && existingSelect.value) {
-        fileName.textContent = "Using an existing application resume";
-        fileSize.textContent = "The original uploaded file will be read privately";
-        removeButton.classList.remove("hidden");
       } else {
         fileName.textContent = "No new file selected";
         fileSize.textContent = "Maximum size: 5 MB";
         removeButton.classList.add("hidden");
       }
     }
+    sourceInputs.forEach(function (input) {
+      input.addEventListener("change", updateSource);
+    });
     if (fileInput) fileInput.addEventListener("change", function () {
       if (fileInput.files.length && existingSelect) existingSelect.value = "";
       updateFileDisplay();
@@ -202,6 +247,7 @@
     });
     updateDescriptionCount();
     updateFileDisplay();
+    updateSource();
   });
 </script>
 {% endblock %}

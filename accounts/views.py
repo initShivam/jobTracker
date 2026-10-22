@@ -2,8 +2,11 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
+from django.core.exceptions import SuspiciousFileOperation
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
+from django.views import View
 from django.views.generic import CreateView, UpdateView
 from .forms import RegisterForm, ProfileForm
 from .models import Profile
@@ -84,10 +87,13 @@ class ProfileView(LoginRequiredMixin, UpdateView):
     success_url = reverse_lazy("profile")
 
     def get_object(self):
-        return self.request.user.profile
+        profile = self.request.user.profile
+        self.current_resume_filename = profile.resume_filename
+        return profile
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["current_resume_filename"] = self.current_resume_filename
 
         applications = JobApplication.objects.filter(
             user=self.request.user
@@ -124,6 +130,24 @@ class ProfileView(LoginRequiredMixin, UpdateView):
         )
 
         return super().form_valid(form)
+
+class ProfileResumeDownloadView(LoginRequiredMixin, View):
+    def get(self, request, *args, **kwargs):
+        try:
+            profile = request.user.profile
+            if not profile.resume:
+                raise Http404("Resume not found.")
+            resume = profile.resume.open("rb")
+        except (Profile.DoesNotExist, OSError, ValueError, SuspiciousFileOperation):
+            raise Http404("Resume not found.") from None
+
+        return FileResponse(
+            resume,
+            as_attachment=True,
+            filename=profile.resume_filename,
+            content_type="application/octet-stream",
+        )
+
 
 class UserPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
     template_name = "accounts/password_change.html"

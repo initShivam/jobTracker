@@ -1,6 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+from applications.storage import PrivateAnalysisStorage
+
 
 class Profile(models.Model):
     user = models.OneToOneField(
@@ -13,6 +15,12 @@ class Profile(models.Model):
         upload_to="profile_pictures/",
         blank=True,
         null=True
+    )
+
+    resume = models.FileField(
+        upload_to="profile_resumes/",
+        storage=PrivateAnalysisStorage(),
+        blank=True
     )
 
     phone_number = models.CharField(
@@ -55,6 +63,12 @@ class Profile(models.Model):
 
     class Meta:
         ordering = ["user__username"]
+
+    @property
+    def resume_filename(self):
+        if not self.resume:
+            return ""
+        return self.resume.name.replace("\\", "/").rsplit("/", 1)[-1]
 
     def __str__(self):
         return f"{self.user.username}'s Profile"

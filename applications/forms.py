@@ -1,8 +1,10 @@
 from django import forms
+from django.core.exceptions import SuspiciousFileOperation
 from django.db import models
 import os
 
 from .models import JobApplication, ResumeAnalysis
+from .validators import validate_resume_upload
 
 
 class JobApplicationForm(forms.ModelForm):
@@ -91,6 +93,16 @@ class JobApplicationForm(forms.ModelForm):
 class ResumeAnalysisForm(forms.ModelForm):
     """Form for selecting a private resume source and job description."""
 
+    resume_source = forms.ChoiceField(
+        choices=[
+            ("profile", "Use My Profile Resume"),
+            ("upload", "Upload a Different Resume"),
+            ("application", "Use an Application Resume"),
+        ],
+        # Older upload/application submissions did not include this field.
+        required=False,
+        widget=forms.RadioSelect,
+    )
     job_description = forms.CharField(
         required=True,
         max_length=20000,
@@ -124,7 +136,9 @@ class ResumeAnalysisForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if user is not None:
+        self.profile = None
+        if user is not None and user.is_authenticated:
+            self.profile = getattr(user, "profile", None)
             self.fields["existing_application"].queryset = (
                 JobApplication.objects.filter(user=user)
                 .filter(
@@ -133,6 +147,12 @@ class ResumeAnalysisForm(forms.ModelForm):
                 )
                 .order_by("-applied_date")
             )
+        self.profile_resume_filename = (
+            self.profile.resume_filename if self.profile else ""
+        )
+        self.initial.setdefault(
+            "resume_source", "profile" if self.profile_resume_filename else "upload"
+        )
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
         self.fields["job_description"].widget.attrs["class"] = "form-control"
@@ -152,35 +172,58 @@ class ResumeAnalysisForm(forms.ModelForm):
         return description
 
     def clean_resume_file(self):
-        resume = self.cleaned_data.get("resume_file")
-        if not resume:
-            return resume
-
-        extension = os.path.splitext(resume.name)[1].lower()
-        if extension not in {".pdf", ".docx"}:
-            raise forms.ValidationError("Only PDF and DOCX resumes are supported.")
-        if resume.size > 5 * 1024 * 1024:
-            raise forms.ValidationError("Resume size cannot exceed 5 MB.")
-
-        # Cheap content checks catch renamed files before they reach a parser.
-        initial_bytes = resume.read(8)
-        resume.seek(0)
-        if extension == ".pdf" and not initial_bytes.lstrip().startswith(b"%PDF"):
-            raise forms.ValidationError("The selected file is not a valid PDF.")
-        if extension == ".docx" and not initial_bytes.startswith(b"PK"):
-            raise forms.ValidationError("The selected file is not a valid DOCX file.")
-        return resume
+        return validate_resume_upload(self.cleaned_data.get("resume_file"))
 
     def clean(self):
         cleaned_data = super().clean()
         uploaded = cleaned_data.get("resume_file")
         existing = cleaned_data.get("existing_application")
+        if "resume_source" in self.errors:
+            return cleaned_data
+        if hasattr(self.data, "getlist") and len(
+            self.data.getlist("resume_source")
+        ) > 1:
+            self.add_error("resume_source", "Choose only one resume source.")
+            return cleaned_data
+
+        source = cleaned_data.get("resume_source") or (
+            "application" if existing else "upload"
+        )
+        cleaned_data["resume_source"] = source
         if uploaded and existing:
             raise forms.ValidationError(
                 "Choose a new upload or an existing resume, not both."
             )
-        if not uploaded and not existing:
-            raise forms.ValidationError(
-                "Upload a PDF or DOCX resume, or choose an existing resume."
-            )
+
+        if source == "profile":
+            if uploaded or existing:
+                raise forms.ValidationError("Choose only one resume source.")
+            if not self.profile or not self.profile.resume:
+                self.add_error(
+                    "resume_source",
+                    "Your profile has no resume. Upload one on your profile page first.",
+                )
+            else:
+                # Only the authenticated user's relationship supplies this file.
+                # Check through storage, never a path or URL supplied by a client.
+                try:
+                    with self.profile.resume.open("rb") as resume:
+                        validate_resume_upload(resume)
+                except forms.ValidationError as exc:
+                    self.add_error("resume_source", exc)
+                except (OSError, ValueError, SuspiciousFileOperation):
+                    self.add_error(
+                        "resume_source",
+                        "Your profile resume could not be opened. Upload it again on your profile page.",
+                    )
+        elif source == "upload":
+            if existing:
+                raise forms.ValidationError("Choose only one resume source.")
+            if not uploaded:
+                self.add_error("resume_file", "Upload a PDF or DOCX resume.")
+        elif source == "application":
+            if uploaded:
+                raise forms.ValidationError("Choose only one resume source.")
+            if not existing:
+                self.add_error("existing_application", "Choose an existing resume.")
         return cleaned_data

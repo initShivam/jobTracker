@@ -181,8 +181,15 @@ class ResumeAnalysis(models.Model):
         null=True,
         related_name="resume_analyses",
     )
-    # New uploads are copied here. Existing application resumes are referenced
-    # through source_application so deleting an analysis cannot delete them.
+    source_profile = models.ForeignKey(
+        "accounts.Profile",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="resume_analyses",
+    )
+    # Only new uploads are stored here. Existing profile/application resumes
+    # are referenced so deleting an analysis cannot delete those source files.
     resume = models.FileField(
         upload_to="analysis_resumes/",
         blank=True,
