@@ -36,18 +36,19 @@
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 sm:p-8">
         <div class="flex flex-col sm:flex-row sm:items-center gap-6">
-          <div class="relative w-36 h-36 shrink-0 mx-auto sm:mx-0">
-            <div class="w-full h-full rounded-full bg-slate-100 border-8 border-indigo-50 flex items-center justify-center" aria-label="Estimated match score {{ analysis.match_score|floatformat:0 }} percent">
-              <div class="text-center"><span class="block text-4xl font-extrabold text-indigo-700">{{ analysis.match_score|floatformat:0 }}</span><span class="text-xs font-bold uppercase tracking-wider text-slate-400">out of 100</span></div>
-            </div>
-          </div>
-          <div class="flex-1">
-            <div class="flex items-center justify-between gap-3"><h2 class="text-xl font-bold text-slate-900">Overall Match Score</h2><span class="text-sm font-extrabold text-indigo-600">{{ analysis.match_score|floatformat:1 }}%</span></div>
-            <div class="mt-3 h-3 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-500" style="width:{{ analysis.match_score }}%"></div></div>
-            <p class="mt-4 text-xs leading-relaxed text-slate-500">The score is calculated in Python from normalized skills and available experience or education evidence. Unknown requirements are excluded rather than treated as failures.</p>
-            <div class="mt-4 flex flex-wrap gap-2">
-              {% for factor in analysis.score_factors %}<span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-600">{{ factor.name }}: {{ factor.score|floatformat:0 }}%</span>{% endfor %}
-            </div>
+           <div class="relative w-36 h-36 shrink-0 mx-auto sm:mx-0">
+             <div class="w-full h-full rounded-full bg-slate-100 border-8 border-indigo-50 flex items-center justify-center" aria-label="{% if analysis.match_score != None %}Estimated match score {{ analysis.match_score|floatformat:2 }} percent{% else %}Match score unavailable{% endif %}">
+               <div class="text-center">{% if analysis.match_score != None %}<span class="block text-4xl font-extrabold text-indigo-700">{{ analysis.match_score|floatformat:2 }}</span><span class="text-xs font-bold uppercase tracking-wider text-slate-400">out of 100</span>{% else %}<span class="block text-lg font-extrabold text-indigo-700">Insufficient</span><span class="text-xs font-bold uppercase tracking-wider text-slate-400">information</span>{% endif %}</div>
+             </div>
+           </div>
+           <div class="flex-1">
+             <div class="flex items-center justify-between gap-3"><h2 class="text-xl font-bold text-slate-900">Overall Match Score</h2>{% if analysis.match_score != None %}<span class="text-sm font-extrabold text-indigo-600">{{ analysis.match_score|floatformat:2 }}%</span>{% else %}<span class="text-sm font-extrabold text-slate-500">Insufficient information</span>{% endif %}</div>
+             <div class="mt-3 h-3 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-500" style="width:{% if analysis.match_score != None %}{{ analysis.match_score }}{% else %}0{% endif %}%"></div></div>
+             <p class="mt-4 text-xs leading-relaxed text-slate-500">The score is on a 0–100 scale and is displayed directly as a percentage. It uses normalized skill evidence from the resume, including experience and projects. Components with stated requirements but unreliable extraction are shown as insufficient information rather than 0%.</p>
+             {% if analysis.score_confidence != None %}<p class="mt-2 text-xs text-slate-500">Evidence coverage: <strong class="text-slate-700">{{ analysis.score_confidence|floatformat:2 }}%</strong> of applicable component weight · {{ analysis.score_status|title }}</p>{% endif %}
+             <div class="mt-4 flex flex-wrap gap-2">
+              {% for factor in analysis.score_factors %}<span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-600">{{ factor.name }} · weight {{ factor.weight_percent|floatformat:0 }}%: {% if factor.score != None %}{{ factor.score|floatformat:2 }}%{% else %}Insufficient information{% endif %}</span>{% endfor %}
+             </div>
           </div>
         </div>
       </div>
@@ -60,17 +61,35 @@
     <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6">
         <h2 class="text-base font-bold text-slate-900">Matching skills</h2>
-        <p class="mt-1 text-xs text-slate-500">Skills evidenced in the resume and requested by this role.</p>
+         <p class="mt-1 text-xs text-slate-500">Skills evidenced in the resume and requested by this role. Project and experience skill lists are included.</p>
         <div class="mt-4 flex flex-wrap gap-2">
           {% for skill in analysis.matching_skills %}<span class="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">{{ skill }}</span>{% empty %}<span class="text-sm text-slate-400">No direct skill matches were identified.</span>{% endfor %}
         </div>
       </div>
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6">
         <h2 class="text-base font-bold text-slate-900">Skills not evidenced</h2>
-        <p class="mt-1 text-xs text-slate-500">These skills were not found in the resume text; this does not prove the candidate lacks them.</p>
+         <p class="mt-1 text-xs text-slate-500">These stated skills were not evidenced in the extracted resume data; this does not prove the candidate lacks them.</p>
         <div class="mt-4 flex flex-wrap gap-2">
           {% for skill in analysis.missing_skills %}<span class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-700">{{ skill }}</span>{% empty %}<span class="text-sm text-slate-400">No important un evidenced skills were identified.</span>{% endfor %}
         </div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-card p-6">
+      <h2 class="text-base font-bold text-slate-900">Score breakdown</h2>
+      <p class="mt-1 text-xs text-slate-500">Each weight is configured globally; the numeric score is normalized over components that had reliable evidence. A stated but unevaluable component is not treated as a failed match.</p>
+      <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {% for factor in analysis.score_factors %}
+          <div class="rounded-xl bg-slate-50 border border-slate-100 p-4">
+            <div class="flex items-start justify-between gap-3"><h3 class="text-sm font-bold text-slate-800">{{ factor.name }}</h3><span class="text-[11px] font-semibold text-slate-500">Weight {{ factor.weight_percent|floatformat:0 }}%</span></div>
+            <p class="mt-2 text-sm font-semibold {% if factor.score != None and factor.score >= 70 %}text-emerald-700{% elif factor.score != None and factor.score == 0 %}text-rose-700{% else %}text-slate-700{% endif %}">{% if factor.score != None %}{{ factor.score|floatformat:2 }}%{% else %}Insufficient information{% endif %}</p>
+            {% if factor.matched %}<p class="mt-2 text-xs text-emerald-700"><strong>Matched:</strong> {% for item in factor.matched %}{{ item }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+            {% if factor.missing %}<p class="mt-2 text-xs text-amber-700"><strong>Not evidenced:</strong> {% for item in factor.missing %}{{ item }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+            <p class="mt-2 text-xs leading-relaxed text-slate-500">{{ factor.explanation }}</p>
+          </div>
+        {% empty %}
+          <p class="text-sm text-slate-400">No identifiable job requirements were available for scoring.</p>
+        {% endfor %}
       </div>
     </section>
 
@@ -80,7 +99,7 @@
         <div class="mt-4 space-y-3 text-sm">
           <div class="flex items-center justify-between gap-3"><span class="text-slate-500">Extracted total</span><span class="font-semibold text-slate-800">{% if analysis.parsed_resume.total_experience_years != None %}{{ analysis.parsed_resume.total_experience_years }} years{% else %}Unable to determine{% endif %}</span></div>
           <div class="flex items-center justify-between gap-3"><span class="text-slate-500">Requirement</span><span class="font-semibold text-slate-800">{{ analysis.experience_analysis.requirement|default:"Not specified" }}</span></div>
-          <div class="flex items-center justify-between gap-3"><span class="text-slate-500">Assessment</span><span class="px-2.5 py-1 rounded-full text-xs font-semibold {% if analysis.experience_analysis.assessment == 'meets' %}bg-emerald-50 text-emerald-700{% elif analysis.experience_analysis.assessment == 'does_not_meet' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ analysis.experience_analysis.assessment|default:"unknown"|title }}</span></div>
+           <div class="flex items-center justify-between gap-3"><span class="text-slate-500">Assessment</span><span class="px-2.5 py-1 rounded-full text-xs font-semibold {% if analysis.experience_analysis.assessment == 'meets' %}bg-emerald-50 text-emerald-700{% elif analysis.experience_analysis.assessment == 'does_not_meet' %}bg-rose-50 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ analysis.experience_analysis.assessment|default:"unknown"|title }}</span></div>
           <p class="pt-2 border-t border-slate-100 text-xs leading-relaxed text-slate-600">{{ analysis.experience_analysis.evidence|default:"Unable to determine from available evidence." }}</p>
         </div>
       </div>
@@ -89,7 +108,8 @@
         <div class="mt-4 space-y-3 text-sm">
           <div><span class="block text-xs text-slate-400 uppercase tracking-wider font-semibold">Extracted education</span><div class="mt-2 space-y-1">{% for item in analysis.parsed_resume.education %}<p class="text-slate-700">{{ item }}</p>{% empty %}<p class="text-slate-400">Unable to determine</p>{% endfor %}</div></div>
           <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3"><span class="text-slate-500">Requirement</span><span class="font-semibold text-slate-800 text-right">{{ analysis.education_analysis.requirement|default:"Not specified" }}</span></div>
-          <div class="flex items-center justify-between gap-3"><span class="text-slate-500">Assessment</span><span class="font-semibold text-slate-700">{{ analysis.education_analysis.assessment|default:"unknown"|title }}</span></div>
+           <div class="flex items-center justify-between gap-3"><span class="text-slate-500">Assessment</span><span class="px-2.5 py-1 rounded-full text-xs font-semibold {% if analysis.education_analysis.assessment == 'meets' %}bg-emerald-50 text-emerald-700{% elif analysis.education_analysis.assessment == 'does_not_meet' %}bg-rose-50 text-rose-700{% elif analysis.education_analysis.assessment == 'ongoing' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ analysis.education_analysis.assessment|default:"unknown"|title }}</span></div>
+           <p class="pt-2 border-t border-slate-100 text-xs leading-relaxed text-slate-600">{{ analysis.education_analysis.evidence|default:"Unable to determine from available evidence." }}</p>
         </div>
       </div>
     </section>
@@ -107,7 +127,7 @@
       <h2 class="text-base font-bold text-slate-900">Relevant projects</h2>
       <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
         {% for project in analysis.project_analysis %}
-          <div class="rounded-xl border border-slate-200 p-4"><h3 class="text-sm font-bold text-slate-800">{{ project.name|default:"Project" }}</h3><p class="mt-2 text-xs text-slate-600">{{ project.description|default:"No project description extracted." }}</p><p class="mt-3 text-xs leading-relaxed text-indigo-700"><strong>Relevance:</strong> {{ project.relevance }}</p></div>
+          <div class="rounded-xl border border-slate-200 p-4"><h3 class="text-sm font-bold text-slate-800">{{ project.name|default:"Project" }}</h3><p class="mt-2 text-xs text-slate-600">{{ project.description|default:"No project description extracted." }}</p>{% if project.skills_used %}<p class="mt-2 text-xs text-slate-600"><strong>Skills:</strong> {% for skill in project.skills_used %}{{ skill }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}<p class="mt-3 text-xs leading-relaxed text-indigo-700"><strong>Relevance:</strong> {{ project.relevance }}</p>{% if project.evidence %}<p class="mt-2 text-xs leading-relaxed text-slate-500"><strong>Evidence:</strong> {{ project.evidence }}</p>{% endif %}</div>
         {% empty %}<p class="text-sm text-slate-400">No projects could be extracted from the resume.</p>{% endfor %}
       </div>
     </section>

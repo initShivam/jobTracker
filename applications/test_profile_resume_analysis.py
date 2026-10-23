@@ -814,7 +814,12 @@ class ProfileResumeAnalysisPipelineTest(ProfileResumeAnalysisTestCase):
                 self.assertEqual(analysis.match_score, 100)
                 self.assertEqual(analysis.matching_skills, ["Python", "Django"])
                 self.assertEqual(analysis.missing_skills, [])
-                self.assertEqual(analysis.final_verdict, "Python and Django are evidenced.")
+                self.assertEqual(
+                    analysis.final_verdict,
+                    "The evidence-based match score is 100.00 out of 100, indicating "
+                    "strong evidence of alignment. All stated required skills were "
+                    "evidenced in the structured resume data.",
+                )
                 self.assertEqual(
                     analysis.improvement_suggestions, ["Add measurable project outcomes."]
                 )

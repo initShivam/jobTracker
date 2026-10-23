@@ -211,6 +211,19 @@ class ResumeAnalysis(models.Model):
     education_analysis = models.JSONField(default=dict, blank=True)
     project_analysis = models.JSONField(default=list, blank=True)
     score_factors = models.JSONField(default=list, blank=True)
+    # Evidence coverage is separate from the normalized match score.  A score
+    # can be calculated from applicable components while one or more stated
+    # requirements remain unevaluable due to incomplete extraction.
+    score_confidence = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        blank=True,
+        null=True,
+    )
+    score_status = models.CharField(
+        max_length=32,
+        default="insufficient_information",
+    )
     improvement_suggestions = models.JSONField(default=list, blank=True)
     final_verdict = models.TextField(blank=True)
     status = models.CharField(

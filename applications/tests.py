@@ -18,12 +18,17 @@ from applications.models import JobApplication, ResumeAnalysis
 from applications.services.resume_ai import (
     AIConfigurationError,
     AIServiceError,
+    AnalysisNarrative,
+    EducationAnalysis,
+    ExperienceAnalysis,
     JobRequirements,
+    Project,
     ResumeData,
     ResumeAnalysisError,
     Experience,
     get_configured_model,
     parse_job_description,
+    parse_resume,
 )
 from applications.services.resume_extractor import (
     ResumeExtractionError,
@@ -386,8 +391,154 @@ class ResumeMatchingTest(TestCase):
         result = calculate_match(job, ResumeData(skills=["Python"]))
         self.assertIsNone(result["experience_met"])
         self.assertIsNone(result["education_met"])
-        self.assertEqual([factor["name"] for factor in result["score_factors"]], ["Required skills"])
+        self.assertEqual(
+            [factor["name"] for factor in result["score_factors"]],
+            ["Required skills", "Experience", "Education"],
+        )
+        self.assertEqual(
+            [factor["status"] for factor in result["score_factors"]],
+            ["evaluated", "insufficient_information", "insufficient_information"],
+        )
         self.assertEqual(result["score"], 100)
+
+
+class ResumeMatchingAuditTest(TestCase):
+    def test_strong_candidate_includes_project_skills_and_suitable_education(self):
+        result = calculate_match(
+            JobRequirements(
+                required_skills=["Python", "Django REST Framework"],
+                preferred_skills=["PostgreSQL"],
+                minimum_experience=2,
+                education_requirement=["Bachelor's degree in Computer Science"],
+            ),
+            ResumeData(
+                skills=["Python"],
+                professional_experience_years=3,
+                education=["B.Tech in Computer Science, 2024"],
+                projects=[Project(name="API", skills_used=["DRF", "Postgres"])],
+            ),
+        )
+        self.assertEqual(result["matching_required_skills"], ["Python", "Django REST Framework"])
+        self.assertEqual(result["matching_preferred_skills"], ["PostgreSQL"])
+        self.assertEqual(result["missing_skills"], [])
+        self.assertEqual(result["score"], 100)
+        self.assertEqual(result["score_confidence"], 100)
+
+    def test_common_abbreviations_are_canonicalized(self):
+        job = JobRequirements(
+            required_skills=[
+                "JavaScript",
+                "PostgreSQL",
+                "Machine Learning",
+                "Natural Language Processing",
+                "Large Language Models",
+                "Retrieval-Augmented Generation",
+                "Django REST Framework",
+            ]
+        )
+        resume = ResumeData(
+            skills=["JS", "Postgres", "ML", "NLP", "LLMs", "RAG", "DRF"]
+        )
+        result = calculate_match(job, resume)
+        self.assertEqual(result["missing_required_skills"], [])
+        self.assertEqual(result["score"], 100)
+
+    def test_partial_required_coverage_reports_missing_requirements(self):
+        result = calculate_match(
+            JobRequirements(required_skills=["Python", "Django", "PostgreSQL"]),
+            ResumeData(skills=["Python"]),
+        )
+        self.assertEqual(result["matching_required_skills"], ["Python"])
+        self.assertEqual(result["missing_required_skills"], ["Django", "PostgreSQL"])
+        self.assertEqual(result["score_factors"][0]["score"], 33.33)
+
+    def test_composite_job_skill_items_are_scored_as_explicit_atomic_skills(self):
+        result = calculate_match(
+            JobRequirements(
+                required_skills=[
+                    "Familiarity with NumPy, Pandas, Scikit-learn, TensorFlow or PyTorch"
+                ]
+            ),
+            ResumeData(skills=["NumPy", "Pandas", "Scikit-learn"]),
+        )
+        self.assertEqual(
+            result["matching_required_skills"], ["NumPy", "Pandas", "Scikit-learn"]
+        )
+        self.assertEqual(result["score_factors"][0]["score"], 60)
+        self.assertEqual(result["missing_required_skills"], ["TensorFlow", "PyTorch"])
+
+    def test_projects_can_prove_skills_but_do_not_satisfy_experience_duration(self):
+        result = calculate_match(
+            JobRequirements(
+                required_skills=["Python", "Django"],
+                minimum_experience=2,
+            ),
+            ResumeData(
+                skills=[],
+                professional_experience_years=0,
+                projects=[Project(name="Tracker", skills_used=["Python", "Django"])],
+            ),
+        )
+        self.assertEqual(result["matching_required_skills"], ["Python", "Django"])
+        self.assertIs(result["experience_met"], False)
+        self.assertEqual(result["score"], 78.57)
+
+    def test_ongoing_degree_is_distinguished_from_unrelated_education(self):
+        result = calculate_match(
+            JobRequirements(education_requirement=["Bachelor's degree in Computer Science"]),
+            ResumeData(education=["B.Tech in Computer Science (ongoing)"]),
+        )
+        self.assertEqual(result["education_assessment"], "ongoing")
+        self.assertIsNone(result["education_met"])
+        self.assertEqual(result["score_factors"][0]["score"], 50)
+
+    def test_equivalent_degree_written_differently_is_recognized(self):
+        result = calculate_match(
+            JobRequirements(education_requirement=["Bachelor of Science in Computer Science"]),
+            ResumeData(education=["B.Tech in Computer Science and Engineering"]),
+        )
+        self.assertEqual(result["education_assessment"], "meets")
+        self.assertIs(result["education_met"], True)
+
+    def test_required_and_preferred_are_disjoint_and_education_is_not_a_skill(self):
+        result = calculate_match(
+            JobRequirements(
+                required_skills=["Python"],
+                preferred_skills=["Python", "Bachelor degree in Computer Science"],
+            ),
+            ResumeData(skills=["Python"]),
+        )
+        self.assertEqual([factor["name"] for factor in result["score_factors"]], ["Required skills"])
+        self.assertEqual(result["matching_skills"], ["Python"])
+
+    def test_missing_structured_fields_are_insufficient_not_zero(self):
+        result = calculate_match(
+            JobRequirements(
+                required_skills=["Python"],
+                minimum_experience=2,
+                education_requirement=["Computer Science"],
+            ),
+            ResumeData(name="Candidate"),
+        )
+        self.assertIsNone(result["score"])
+        self.assertEqual(result["score_status"], "insufficient_information")
+        self.assertEqual(result["missing_skills"], [])
+        self.assertTrue(all(factor["score"] is None for factor in result["score_factors"]))
+
+    def test_substring_like_skills_do_not_match_unrelated_names(self):
+        result = calculate_match(
+            JobRequirements(required_skills=["Java", "SQL"]),
+            ResumeData(skills=["JavaScript", "NoSQL"]),
+        )
+        self.assertEqual(result["matching_skills"], [])
+        self.assertEqual(result["missing_required_skills"], ["Java", "SQL"])
+        self.assertEqual(result["score"], 0)
+
+    def test_empty_job_requirements_have_no_numeric_score(self):
+        result = calculate_match(JobRequirements(), ResumeData(skills=["Python"]))
+        self.assertIsNone(result["score"])
+        self.assertIsNone(result["score_confidence"])
+        self.assertEqual(result["score_status"], "insufficient_information")
 
 
 class ResumeAIServiceTest(TestCase):
@@ -486,7 +637,69 @@ class ResumeAIServiceTest(TestCase):
         result = run_resume_analysis(io.BytesIO(b"unused"), "A sufficiently detailed job description.", client=Mock())
         self.assertEqual(result["match_score"], 100)
         self.assertEqual(result["matching_skills"], ["Python"])
-        self.assertEqual(result["final_verdict"], "Python is evidenced.")
+        self.assertIn("100.00 out of 100", result["final_verdict"])
+        self.assertIn("All stated required skills", result["final_verdict"])
+
+    def test_missing_resume_fields_are_not_converted_to_empty_evidence(self):
+        result = parse_resume("A readable resume with no structured fields.", client=self._client(json.dumps({"name": "Candidate"})))
+        self.assertEqual(result.name, "Candidate")
+        self.assertNotIn("skills", result.model_fields_set)
+        match = calculate_match(JobRequirements(required_skills=["Python"]), result)
+        self.assertIsNone(match["score"])
+
+    @patch("applications.services.resume_pipeline.generate_narrative")
+    @patch("applications.services.resume_pipeline.parse_resume")
+    @patch("applications.services.resume_pipeline.parse_job_description")
+    @patch("applications.services.resume_pipeline.extract_resume_text", return_value="resume text")
+    def test_final_verdict_agrees_with_score_and_missing_evidence(
+        self,
+        extract_text,
+        parse_job,
+        parse_resume_data,
+        narrative,
+    ):
+        parse_job.return_value = JobRequirements(required_skills=["Python", "Django"])
+        parse_resume_data.return_value = ResumeData(skills=["Python"])
+        narrative.return_value = AnalysisNarrative(final_verdict="This candidate is perfect.")
+        result = run_resume_analysis(
+            io.BytesIO(b"unused"),
+            "A sufficiently detailed job description.",
+            client=Mock(),
+        )
+        self.assertIn("50.00 out of 100", result["final_verdict"])
+        self.assertIn("Django", result["final_verdict"])
+        self.assertNotIn("perfect", result["final_verdict"].casefold())
+
+    @patch("applications.services.resume_pipeline.generate_narrative")
+    @patch("applications.services.resume_pipeline.parse_resume")
+    @patch("applications.services.resume_pipeline.parse_job_description")
+    @patch("applications.services.resume_pipeline.extract_resume_text", return_value="resume text")
+    def test_final_verdict_does_not_claim_unavailable_required_skills(
+        self,
+        extract_text,
+        parse_job,
+        parse_resume_data,
+        narrative,
+    ):
+        parse_job.return_value = JobRequirements(
+            required_skills=["Python"],
+            minimum_experience=2,
+        )
+        # The resume explicitly provides duration evidence but omits the skills
+        # field, so required skills are unknown rather than failed or matched.
+        parse_resume_data.return_value = ResumeData(professional_experience_years=3)
+        narrative.return_value = AnalysisNarrative(
+            final_verdict="The candidate has every required skill."
+        )
+        result = run_resume_analysis(
+            io.BytesIO(b"unused"),
+            "A sufficiently detailed job description.",
+            client=Mock(),
+        )
+        self.assertIn("100.00 out of 100", result["final_verdict"])
+        self.assertIn("Not reliably evaluated: Required skills", result["final_verdict"])
+        self.assertNotIn("All stated required skills", result["final_verdict"])
+        self.assertNotIn("every required skill", result["final_verdict"].casefold())
 
 
 def _analysis_result():
@@ -494,8 +707,9 @@ def _analysis_result():
         "parsed_resume": {
             "name": "Candidate",
             "email": "candidate@example.com",
-            "phone": None,
-            "total_experience_years": 2,
+        "phone": None,
+        "total_experience_years": 2,
+        "professional_experience_years": 2,
             "experiences": [],
             "skills": ["Python"],
             "education": [],
@@ -516,7 +730,19 @@ def _analysis_result():
         "experience_analysis": {"summary": "", "requirement": None, "evidence": "", "assessment": "unknown"},
         "education_analysis": {"summary": "", "requirement": None, "evidence": "", "assessment": "unknown"},
         "project_analysis": [],
-        "score_factors": [{"name": "Required skills", "score": 100, "weight": 0.55}],
+        "score_factors": [{
+            "name": "Required skills",
+            "key": "required_skills",
+            "score": 100,
+            "weight": 0.55,
+            "weight_percent": 55,
+            "status": "evaluated",
+            "matched": ["Python"],
+            "missing": [],
+            "explanation": "1 of 1 stated requirements evidenced.",
+        }],
+        "score_confidence": 100,
+        "score_status": "evaluated",
         "improvement_suggestions": ["Emphasize Python outcomes."],
         "final_verdict": "The resume shows evidence of Python experience for this role.",
     }
@@ -569,6 +795,33 @@ class ResumeAnalysisFlowTest(TestCase):
         self.assertEqual(detail.status_code, 200)
         self.assertContains(detail, "Overall Match Score")
         self.assertContains(detail, "Python")
+        analysis.delete()
+
+    def test_result_renders_backend_0_to_100_score_directly_as_percent(self):
+        result = _analysis_result()
+        result["match_score"] = 80.9
+        analysis = ResumeAnalysis.objects.create(
+            user=self.user,
+            job_description=self.description,
+            parsed_resume=result["parsed_resume"],
+            parsed_job=result["parsed_job"],
+            match_score=result["match_score"],
+            matching_skills=result["matching_skills"],
+            missing_skills=result["missing_skills"],
+            experience_analysis=result["experience_analysis"],
+            education_analysis=result["education_analysis"],
+            project_analysis=result["project_analysis"],
+            score_factors=result["score_factors"],
+            score_confidence=100,
+            score_status="evaluated",
+            improvement_suggestions=result["improvement_suggestions"],
+            final_verdict="The evidence-based match score is 80.90 out of 100.",
+            status="completed",
+        )
+        response = self.client.get(reverse("resume_analysis_detail", kwargs={"pk": analysis.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "80.90%")
+        self.assertNotContains(response, "8090%")
         analysis.delete()
 
     @patch("applications.views.run_resume_analysis")

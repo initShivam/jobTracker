@@ -250,6 +250,9 @@ EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 
 # Resume Analysis configuration. The API key is intentionally optional at
 # startup so the rest of the application remains usable when AI is disabled.
+# Component weights are fractions of the global 100% score and should sum to
+# 1.0. The matcher normalizes custom values defensively, then renormalizes over
+# only applicable components with reliable evidence.
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 GROQ_TIMEOUT_SECONDS = float(os.getenv("GROQ_TIMEOUT_SECONDS", "45"))

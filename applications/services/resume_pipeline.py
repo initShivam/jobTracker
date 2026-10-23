@@ -73,8 +73,8 @@ def _experience_analysis(
                 "requirement": f"At least {job.minimum_experience:g} years",
                 "assessment": "meets" if match["experience_met"] else "does_not_meet",
                 "evidence": (
-                    f"Parsed resume experience: {resume.total_experience_years:g} years."
-                    if resume.total_experience_years is not None
+                    f"Parsed resume experience: {match['experience_years']:g} years."
+                    if match["experience_years"] is not None
                     else ""
                 ),
             }
@@ -97,7 +97,7 @@ def _education_analysis(
                 "evidence": analysis.get("evidence") or "No education requirement was specified.",
             }
         )
-    elif match["education_met"] is None:
+    elif match["education_assessment"] == "unknown":
         analysis.update(
             {
                 "requirement": "; ".join(job.education_requirement),
@@ -109,11 +109,85 @@ def _education_analysis(
         analysis.update(
             {
                 "requirement": "; ".join(job.education_requirement),
-                "assessment": "meets" if match["education_met"] else "does_not_meet",
-                "evidence": "; ".join(resume.education),
+                "assessment": match["education_assessment"],
+                "evidence": match["education_evidence"],
             }
         )
     return analysis
+
+
+def _deterministic_verdict(job: JobRequirements, match: dict[str, Any]) -> str:
+    """Create a verdict that cannot contradict the numeric score or evidence."""
+
+    score = match["score"]
+    if score is None:
+        return (
+            "Insufficient information to calculate a reliable numeric match score. "
+            "The structured resume evidence did not cover the stated requirements. "
+            "Review the extracted data or retry the analysis with a readable, complete resume."
+        )
+
+    if score >= 80:
+        level = "strong evidence of alignment"
+    elif score >= 60:
+        level = "substantial but incomplete evidence of alignment"
+    elif score >= 40:
+        level = "partial evidence of alignment"
+    else:
+        level = "limited evidence of alignment"
+
+    details = [f"The evidence-based match score is {score:.2f} out of 100, indicating {level}."]
+    required_factor = next(
+        (
+            factor
+            for factor in match["score_factors"]
+            if factor["key"] == "required_skills"
+        ),
+        None,
+    )
+    if match["missing_required_skills"]:
+        details.append(
+            "Required skills not evidenced: "
+            + ", ".join(match["missing_required_skills"])
+            + "."
+        )
+    elif required_factor and required_factor["status"] == "evaluated" and job.required_skills:
+        details.append("All stated required skills were evidenced in the structured resume data.")
+
+    unknown = [
+        factor["name"]
+        for factor in match["score_factors"]
+        if factor["status"] == "insufficient_information"
+    ]
+    if unknown:
+        details.append(
+            "Not reliably evaluated: "
+            + ", ".join(unknown)
+            + "; missing evidence is not proof that the candidate lacks those qualifications."
+        )
+    if match["score_confidence"] is not None and match["score_confidence"] < 100:
+        details.append(
+            f"Evidence coverage for applicable components was {match['score_confidence']:.2f}%."
+        )
+    return " ".join(details)
+
+
+def _improvement_suggestions(
+    narrative: AnalysisNarrative, match: dict[str, Any]
+) -> list[str]:
+    suggestions = list(narrative.improvement_suggestions)
+    if match["missing_required_skills"]:
+        suggestions.append(
+            "If you have experience with the missing required skills, name that evidence "
+            "explicitly in the skills, experience, or project sections."
+        )
+    for factor in match["score_factors"]:
+        if factor["status"] == "insufficient_information":
+            suggestions.append(
+                f"Add clear, verifiable {factor['name'].lower()} evidence if it applies to you."
+            )
+    # Keep the result concise while preserving order.
+    return list(dict.fromkeys(item.strip() for item in suggestions if item and item.strip()))
 
 
 def run_resume_analysis(
@@ -131,23 +205,20 @@ def run_resume_analysis(
     match = calculate_match(job, resume)
     narrative = generate_narrative(job, resume, match, client=client)
 
-    verdict = narrative.final_verdict.strip()
-    if not verdict:
-        verdict = (
-            f"The estimated evidence match is {match['score']:.0f} out of 100. "
-            "Review the score factors and gaps before applying."
-        )
+    verdict = _deterministic_verdict(job, match)
 
     return {
         "parsed_resume": resume.model_dump(mode="json"),
         "parsed_job": job.model_dump(mode="json"),
         "match_score": match["score"],
+        "score_confidence": match["score_confidence"],
+        "score_status": match["score_status"],
         "matching_skills": match["matching_skills"],
         "missing_skills": match["missing_skills"],
         "experience_analysis": _experience_analysis(job, resume, narrative, match),
         "education_analysis": _education_analysis(job, resume, narrative, match),
         "project_analysis": _project_analysis(resume, narrative),
         "score_factors": match["score_factors"],
-        "improvement_suggestions": narrative.improvement_suggestions,
+        "improvement_suggestions": _improvement_suggestions(narrative, match),
         "final_verdict": verdict,
     }

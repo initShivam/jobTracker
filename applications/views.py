@@ -359,25 +359,44 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
             messages.error(self.request, analysis.error_message)
             return redirect("resume_analysis_detail", pk=analysis.pk)
         finally:
-            resume_source.close()
+            try:
+                resume_source.close()
+            except Exception:
+                # A cleanup failure must not replace the user-safe analysis
+                # result or leave the record looking like it is still running.
+                pass
 
-        for field in (
-            "parsed_resume",
-            "parsed_job",
-            "matching_skills",
-            "missing_skills",
-            "experience_analysis",
-            "education_analysis",
-            "project_analysis",
-            "score_factors",
-            "improvement_suggestions",
-            "final_verdict",
-        ):
-            setattr(analysis, field, result[field])
-        analysis.match_score = result["match_score"]
-        analysis.status = "completed"
-        analysis.error_message = ""
-        analysis.save()
+        try:
+            for field in (
+                "parsed_resume",
+                "parsed_job",
+                "matching_skills",
+                "missing_skills",
+                "experience_analysis",
+                "education_analysis",
+                "project_analysis",
+                "score_factors",
+                "improvement_suggestions",
+                "final_verdict",
+            ):
+                setattr(analysis, field, result[field])
+            analysis.match_score = result["match_score"]
+            analysis.score_confidence = result.get("score_confidence")
+            analysis.score_status = result.get("score_status", "evaluated")
+            analysis.status = "completed"
+            analysis.error_message = ""
+            analysis.save()
+        except Exception:
+            # Result materialization is part of the analysis operation.  If a
+            # schema change or database error occurs here, persist a safe
+            # failed state instead of leaving a permanent "processing" row.
+            analysis.status = "failed"
+            analysis.error_message = (
+                "The analysis could not be saved because of an unexpected server error."
+            )
+            analysis.save(update_fields=["status", "error_message", "updated_at"])
+            messages.error(self.request, analysis.error_message)
+            return redirect("resume_analysis_detail", pk=analysis.pk)
         messages.success(self.request, "Resume analysis completed successfully.")
         return redirect("resume_analysis_detail", pk=analysis.pk)
 
@@ -391,6 +410,34 @@ class ResumeAnalysisDetailView(LoginRequiredMixin, DetailView):
         return ResumeAnalysis.objects.filter(user=self.request.user).select_related(
             "source_application"
         )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        analysis = context["analysis"]
+        # Older completed rows predate the explainability fields.  Normalize
+        # their stored factor JSON at render time so history remains readable
+        # without rewriting or re-scoring past analyses silently.
+        factors = []
+        for factor in analysis.score_factors or []:
+            factor = dict(factor)
+            if factor.get("weight_percent") is None and factor.get("weight") is not None:
+                factor["weight_percent"] = round(float(factor["weight"]) * 100, 2)
+            if not factor.get("status"):
+                factor["status"] = "evaluated" if factor.get("score") is not None else "insufficient_information"
+            factor.setdefault("matched", [])
+            factor.setdefault("missing", [])
+            factor.setdefault("explanation", "")
+            factors.append(factor)
+        analysis.score_factors = factors
+        if (
+            analysis.status == "completed"
+            and analysis.match_score is not None
+            and analysis.score_status == "insufficient_information"
+            and any(factor.get("score") is not None for factor in factors)
+        ):
+            analysis.score_status = "evaluated"
+        context["analysis"] = analysis
+        return context
 
 
 class ResumeAnalysisDeleteView(LoginRequiredMixin, DeleteView):
