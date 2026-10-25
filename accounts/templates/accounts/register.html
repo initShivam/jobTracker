@@ -13,16 +13,16 @@
     background-repeat: no-repeat;
   }
   .sphere-gradient {
-    background: radial-gradient(circle at 35% 30%, #60a5fa 0%, #2563eb 45%, #1d4ed8 75%, #0f2b82 100%);
+    background: #FF8A00;
   }
   .sphere-ambient {
-    background: radial-gradient(circle at 40% 35%, #93c5fd 0%, #3b82f6 50%, #1e40af 100%);
+    background: #FFC928;
   }
   .shadow-card {
     box-shadow: 0 15px 35px -10px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(226, 232, 240, 0.8);
   }
   .shadow-glow {
-    box-shadow: 0 8px 20px -3px rgba(37, 99, 235, 0.35);
+    box-shadow: 0 8px 20px -3px rgba(255, 138, 0, 0.28);
   }
   .pulse {
     animation: pulse-dot 1.5s ease-in-out infinite;
@@ -41,11 +41,11 @@
   <div class="w-full max-w-4xl bg-white rounded-2xl shadow-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 border border-slate-200/80">
 
     <!-- LEFT: Brand Hero Panel -->
-    <section class="lg:col-span-5 relative p-6 sm:p-8 lg:p-10 flex flex-col justify-between text-white overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-900">
+    <section class="nexaris-auth-panel lg:col-span-5 relative p-6 sm:p-8 lg:p-10 flex flex-col justify-between text-white overflow-hidden">
       
       <!-- Decorative Ambient Spheres (Sized moderately & non-interfering) -->
-      <div aria-hidden="true" class="absolute -top-12 -right-12 w-44 h-44 rounded-full sphere-gradient opacity-85 pointer-events-none transform -rotate-12"></div>
-      <div aria-hidden="true" class="absolute -bottom-12 -left-10 w-48 h-48 rounded-full sphere-ambient opacity-75 pointer-events-none"></div>
+      <div aria-hidden="true" class="absolute -top-12 -right-12 w-44 h-44 rounded-full nexaris-auth-orb nexaris-auth-orb--orange opacity-20 pointer-events-none"></div>
+      <div aria-hidden="true" class="absolute -bottom-12 -left-10 w-48 h-48 rounded-full nexaris-auth-orb nexaris-auth-orb--yellow opacity-20 pointer-events-none"></div>
 
       <!-- Header Brand -->
       <div class="relative z-10 flex items-center gap-3">
@@ -58,8 +58,8 @@
           </svg>
         </div>
         <div>
-          <span class="font-bold tracking-tight text-base leading-none block">Job Tracker</span>
-          <span class="text-[11px] text-blue-200/80 font-medium">Career Command Center</span>
+          <span class="font-bold tracking-tight text-base leading-none block">Nexaris</span>
+          <span class="text-[11px] text-[#FFC928] font-medium">Your Career. One Smart Journey.</span>
         </div>
       </div>
 
@@ -67,13 +67,13 @@
       <div class="relative z-10 my-6 sm:my-8">
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/15 backdrop-blur-xs border border-white/20 text-blue-100 mb-3">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 pulse"></span>
-          Version 2.4 Live
+          Career workspace
         </span>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2 leading-tight">
-          Join Us Today 🚀
+          Create your Nexaris account
         </h1>
-        <p class="text-blue-100/90 text-xs sm:text-sm leading-relaxed max-w-sm mb-0">
-          Create your free candidate account to track applications, organize interview rounds, and monitor progress.
+        <p class="text-slate-200 text-xs sm:text-sm leading-relaxed max-w-sm mb-0">
+          Create your Nexaris account to organize applications, interviews, and career-search progress.
         </p>
       </div>
 

@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import sys
 from pathlib import Path
 import os
+from datetime import timedelta
 from urllib.parse import parse_qsl, unquote, urlparse
 from dotenv import load_dotenv
 
@@ -248,6 +249,116 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "webmaster@localhost")
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 
+# Celery/Redis automation. Automatic discovery is opt-in so deployments do
+# not begin provider requests until Redis, providers, and permissions are
+# configured deliberately.
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = os.getenv(
+    "CELERY_RESULT_BACKEND",
+    "redis://localhost:6379/1",
+)
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_TASK_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TASK_SOFT_TIME_LIMIT = int(os.getenv("CELERY_TASK_SOFT_TIME_LIMIT", "1500"))
+CELERY_TASK_TIME_LIMIT = int(os.getenv("CELERY_TASK_TIME_LIMIT", "1800"))
+
+JOB_DISCOVERY_ENABLED = os.getenv("JOB_DISCOVERY_ENABLED", "False").lower() in (
+    "true",
+    "1",
+    "yes",
+)
+JOB_DISCOVERY_SCHEDULE_HOURS = max(
+    float(os.getenv("JOB_DISCOVERY_SCHEDULE_HOURS", "24")),
+    0.25,
+)
+JOB_RECOMMENDATIONS_ENABLED = os.getenv(
+    "JOB_RECOMMENDATIONS_ENABLED", "True"
+).lower() in ("true", "1", "yes")
+JOB_RECOMMENDATION_BATCH_SIZE = max(
+    int(os.getenv("JOB_RECOMMENDATION_BATCH_SIZE", "100")),
+    1,
+)
+JOB_DISCOVERY_SYNC_MAX_PAGES = max(
+    int(os.getenv("JOB_DISCOVERY_SYNC_MAX_PAGES", "1")),
+    1,
+)
+JOB_DISCOVERY_SYNC_PAGE_SIZE = max(
+    min(int(os.getenv("JOB_DISCOVERY_SYNC_PAGE_SIZE", "25")), 50),
+    1,
+)
+JOB_DISCOVERY_STALE_AFTER_HOURS = max(
+    float(os.getenv("JOB_DISCOVERY_STALE_AFTER_HOURS", "72")),
+    0,
+)
+JOB_DISCOVERY_LOCK_TIMEOUT_SECONDS = max(
+    int(os.getenv("JOB_DISCOVERY_LOCK_TIMEOUT_SECONDS", "3600")),
+    1,
+)
+JOB_DISCOVERY_MANUAL_COOLDOWN_SECONDS = max(
+    int(os.getenv("JOB_DISCOVERY_MANUAL_COOLDOWN_SECONDS", "0")),
+    0,
+)
+
+
+def _split_double_pipe_env(name: str, default: tuple[str, ...] = ()) -> tuple[str, ...]:
+    raw = os.getenv(name, "")
+    if not raw.strip():
+        return default
+    return tuple(item.strip() for item in raw.split("||") if item.strip())
+
+
+JOB_DISCOVERY_SYNC_ROLES = _split_double_pipe_env("JOB_DISCOVERY_SYNC_ROLES")
+JOB_DISCOVERY_SYNC_COUNTRIES = _split_double_pipe_env(
+    "JOB_DISCOVERY_SYNC_COUNTRIES",
+    ("in",),
+)
+
+CACHES = {
+    "default": {
+        "BACKEND": os.getenv(
+            "CACHE_BACKEND",
+            "django.core.cache.backends.redis.RedisCache",
+        ),
+        "LOCATION": os.getenv("CACHE_LOCATION", "redis://localhost:6379/2"),
+    }
+}
+# A one-off development sync can use the same cache lock with a process-local
+# backend when Redis is not running. This is intentionally opt-in and rejected
+# outside DEBUG mode; it is not suitable for coordinating web/worker processes.
+JOB_DISCOVERY_USE_LOCAL_CACHE = os.getenv(
+    "JOB_DISCOVERY_USE_LOCAL_CACHE", "False"
+).lower() in ("true", "1", "yes")
+if JOB_DISCOVERY_USE_LOCAL_CACHE:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "JOB_DISCOVERY_USE_LOCAL_CACHE is available only when DEBUG=True."
+        )
+    CACHES["default"] = {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "job-tracker-manual-development-cache",
+    }
+
+def _job_discovery_beat_schedule(enabled: bool, interval_hours: float) -> dict:
+    if not enabled:
+        return {}
+    return {
+        "scheduled-job-discovery": {
+            "task": "applications.tasks.scheduled_job_sync",
+            "schedule": timedelta(hours=interval_hours),
+        }
+    }
+
+
+CELERY_BEAT_SCHEDULE = _job_discovery_beat_schedule(
+    JOB_DISCOVERY_ENABLED,
+    JOB_DISCOVERY_SCHEDULE_HOURS,
+)
+
 # Resume Analysis configuration. The API key is intentionally optional at
 # startup so the rest of the application remains usable when AI is disabled.
 # Component weights are fractions of the global 100% score and should sum to
@@ -275,6 +386,90 @@ RESUME_ANALYSIS_EDUCATION_WEIGHT = float(
     os.getenv("RESUME_ANALYSIS_EDUCATION_WEIGHT", "0.15")
 )
 
+# Intelligent Job Matching. No provider is enabled implicitly. Development
+# fixtures must be selected explicitly so they cannot look like live listings.
+JOB_DISCOVERY_PROVIDER = os.getenv(
+    "JOB_DISCOVERY_PROVIDER",
+    "disabled",
+).strip().casefold()
+# A non-empty JOB_DISCOVERY_PROVIDERS value takes precedence over the legacy
+# single-provider setting in the adapter selector.
+JOB_DISCOVERY_PROVIDERS = os.getenv("JOB_DISCOVERY_PROVIDERS", "").strip().casefold()
+ADZUNA_APP_ID = os.getenv("ADZUNA_APP_ID")
+ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY")
+ADZUNA_API_BASE_URL = os.getenv(
+    "ADZUNA_API_BASE_URL",
+    "https://api.adzuna.com/v1/api",
+)
+JOB_PROVIDER_TIMEOUT_SECONDS = float(os.getenv("JOB_PROVIDER_TIMEOUT_SECONDS", "15"))
+JOB_PROVIDER_MAX_RETRIES = max(
+    min(int(os.getenv("JOB_PROVIDER_MAX_RETRIES", "1")), 3),
+    0,
+)
+JOB_PROVIDER_RETRY_BACKOFF_SECONDS = max(
+    min(float(os.getenv("JOB_PROVIDER_RETRY_BACKOFF_SECONDS", "1")), 30),
+    0,
+)
+GREENHOUSE_BOARD_TOKENS = os.getenv("GREENHOUSE_BOARD_TOKENS", "")
+GREENHOUSE_API_BASE_URL = os.getenv(
+    "GREENHOUSE_API_BASE_URL",
+    "https://boards-api.greenhouse.io/v1",
+)
+JOOBLE_API_KEY = os.getenv("JOOBLE_API_KEY")
+JOOBLE_API_KEYS = os.getenv("JOOBLE_API_KEYS", "")
+JOOBLE_API_COUNTRY = os.getenv("JOOBLE_API_COUNTRY", "us").strip().casefold()
+JOOBLE_API_BASE_URL = os.getenv("JOOBLE_API_BASE_URL", "https://jooble.org/api")
+JOOBLE_API_BASE_URLS = os.getenv("JOOBLE_API_BASE_URLS", "")
+LEVER_SITE_NAMES = os.getenv("LEVER_SITE_NAMES", "")
+LEVER_API_BASE_URL = os.getenv("LEVER_API_BASE_URL", "https://api.lever.co/v0/postings")
+ASHBY_JOB_BOARD_NAMES = os.getenv("ASHBY_JOB_BOARD_NAMES", "")
+ASHBY_API_BASE_URL = os.getenv(
+    "ASHBY_API_BASE_URL",
+    "https://api.ashbyhq.com/posting-api/job-board",
+)
+JOB_MATCHING_USE_AI_REQUIREMENTS = os.getenv(
+    "JOB_MATCHING_USE_AI_REQUIREMENTS", "False"
+).lower() in ("true", "1", "yes")
+JOB_MATCHING_SCORE_VERSION = os.getenv("JOB_MATCHING_SCORE_VERSION", "v1")
+JOB_MATCHING_REQUIRED_SKILLS_WEIGHT = float(
+    os.getenv("JOB_MATCHING_REQUIRED_SKILLS_WEIGHT", "0.50")
+)
+JOB_MATCHING_PREFERRED_SKILLS_WEIGHT = float(
+    os.getenv("JOB_MATCHING_PREFERRED_SKILLS_WEIGHT", "0.15")
+)
+JOB_MATCHING_EXPERIENCE_WEIGHT = float(
+    os.getenv("JOB_MATCHING_EXPERIENCE_WEIGHT", "0.15")
+)
+JOB_MATCHING_PROJECTS_WEIGHT = float(
+    os.getenv("JOB_MATCHING_PROJECTS_WEIGHT", "0.10")
+)
+JOB_MATCHING_EDUCATION_WEIGHT = float(
+    os.getenv("JOB_MATCHING_EDUCATION_WEIGHT", "0.10")
+)
+
+# Optional, deployment-owned fetch-time gate. Use ``||`` between regexes or
+# location fragments because commas are valid inside a regex alternation.
+JOB_DISCOVERY_INCLUDE_TITLE_PATTERNS = tuple(
+    item.strip()
+    for item in os.getenv("JOB_DISCOVERY_INCLUDE_TITLE_PATTERNS", "").split("||")
+    if item.strip()
+)
+JOB_DISCOVERY_EXCLUDE_TITLE_PATTERNS = tuple(
+    item.strip()
+    for item in os.getenv("JOB_DISCOVERY_EXCLUDE_TITLE_PATTERNS", "").split("||")
+    if item.strip()
+)
+JOB_DISCOVERY_FILTER_LOCATIONS = tuple(
+    item.strip()
+    for item in os.getenv("JOB_DISCOVERY_FILTER_LOCATIONS", "").split("||")
+    if item.strip()
+)
+JOB_DISCOVERY_ALLOW_REMOTE = os.getenv(
+    "JOB_DISCOVERY_ALLOW_REMOTE", "True"
+).lower() in ("true", "1", "yes")
+_job_discovery_max_age = os.getenv("JOB_DISCOVERY_MAX_AGE_DAYS", "").strip()
+JOB_DISCOVERY_MAX_AGE_DAYS = int(_job_discovery_max_age) if _job_discovery_max_age else None
+
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
@@ -290,6 +485,19 @@ STATICFILES_DIRS = [
 ]
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
+PRIVATE_RESUME_STORAGE_BACKEND = os.getenv(
+    "PRIVATE_RESUME_STORAGE_BACKEND",
+    "django.core.files.storage.FileSystemStorage",
+)
+AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID")
+AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
+AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME")
+AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME")
+AWS_S3_ENDPOINT_URL = os.getenv("AWS_S3_ENDPOINT_URL")
+AWS_S3_SIGNATURE_VERSION = os.getenv("AWS_S3_SIGNATURE_VERSION")
+AWS_S3_FILE_OVERWRITE = False
+AWS_QUERYSTRING_AUTH = True
+AWS_DEFAULT_ACL = None
 STORAGES = {
     # Default media file storage (resumes). Replace with a cloud backend
     # (django-storages S3/GCS) before relying on uploads in production;

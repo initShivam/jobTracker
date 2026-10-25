@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Job Matches{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/job-matches.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="job-matches-page">
+  <header class="jm-page-header">
+    <div class="jm-heading">
+      <p class="jm-eyebrow"><span class="jm-eyebrow-dot"></span>Evidence-based discovery</p>
+      <h1>Job matches</h1>
+      <p class="jm-lede">A focused shortlist ranked against your saved resume and search preferences. Scores show relevance evidence, not eligibility, employer legitimacy, or a hiring guarantee.</p>
+    </div>
+    <div class="jm-header-actions">
+      <a href="{% url 'job_preferences' %}" class="jm-button jm-button-secondary">Edit preferences</a>
+      <form method="post" action="{% url 'job_matches_refresh' %}" data-refresh-form>
+        {% csrf_token %}
+        <button type="submit" class="jm-button jm-button-primary" data-refresh-button>
+          <span class="jm-button-icon" aria-hidden="true">↻</span>
+          <span class="jm-refresh-label">Refresh jobs</span>
+          <span class="jm-refresh-progress" data-refresh-progress hidden>Refreshing…</span>
+        </button>
+      </form>
+    </div>
+  </header>
+
+  <p class="jm-loading-note" data-refresh-status hidden role="status">Fetching permitted provider listings and recalculating your matches. This can take a moment.</p>
+
+  {% if not provider_configured %}
+    <section class="jm-callout jm-callout-error" role="alert">
+      <div class="jm-callout-icon" aria-hidden="true">!</div>
+      <div>
+        <h2>No live job source is configured</h2>
+        <p>The page will not present fixtures as real vacancies. Configure an approved provider and its server-side credentials, then refresh. Existing stored listings may be stale.</p>
+      </div>
+    </section>
+  {% elif provider_is_demo %}
+    <section class="jm-callout jm-callout-warning" role="status">
+      <div class="jm-callout-icon" aria-hidden="true">!</div>
+      <div>
+        <h2>Development fixtures are being shown</h2>
+        <p>These records are deterministic demo data, not real vacancies. They are never a substitute for a configured permitted provider. Configure a live provider before relying on results.</p>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if provider_errors and provider_configured %}
+    <section class="jm-callout jm-callout-warning" role="status">
+      <div class="jm-callout-icon" aria-hidden="true">!</div>
+      <div>
+        <h2>Some selected sources are not configured</h2>
+        <p>Available sources remain usable; configure the missing source credentials or board permissions before relying on full coverage.</p>
+        {% for error in provider_errors %}<p class="jm-provider-error">{{ error }}</p>{% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if not has_profile_resume %}
+    <section class="jm-callout jm-callout-warning" role="alert">
+      <div class="jm-callout-icon" aria-hidden="true">!</div>
+      <div>
+        <h2>Add a saved profile resume first</h2>
+        <p>Matches reuse your private profile resume. You do not need to upload it again.</p>
+        <a href="{% url 'profile' %}" class="jm-inline-link">Open profile</a>
+      </div>
+    </section>
+  {% elif not snapshot %}
+    <section class="jm-callout jm-callout-info" role="status">
+      <div class="jm-callout-icon" aria-hidden="true">i</div>
+      <div>
+        <h2>Resume evidence is not prepared yet</h2>
+        <p>Refresh matches to extract structured evidence privately from your saved resume. Extracted text is not exposed in the browser.</p>
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="jm-filter-panel" aria-labelledby="job-filter-heading">
+    <div class="jm-filter-header">
+      <div>
+        <p class="jm-section-kicker">Find your next move</p>
+        <h2 id="job-filter-heading">Search and filter</h2>
+      </div>
+      {% if result_count %}<span class="jm-result-count">{{ result_count }} match{{ result_count|pluralize }}</span>{% endif %}
+    </div>
+    <form method="get" class="jm-filter-grid">
+      <div class="jm-filter-field jm-filter-field-search">
+        <label for="id_query">Search roles, companies, or keywords</label>
+        {{ filter_form.query }}
+      </div>
+      <div class="jm-filter-field">
+        <label for="id_work_mode">Work mode</label>
+        {{ filter_form.work_mode }}
+      </div>
+      <div class="jm-filter-field">
+        <label for="id_country">Country</label>
+        {{ filter_form.country }}
+      </div>
+      <div class="jm-filter-field">
+        <label for="id_source">Source</label>
+        {{ filter_form.source }}
+      </div>
+      <div class="jm-filter-field">
+        <label for="id_minimum_score">Minimum score</label>
+        {{ filter_form.minimum_score }}
+      </div>
+      <label class="jm-checkbox-field" for="id_saved">
+        {{ filter_form.saved }}
+        <span>Saved only</span>
+      </label>
+      <div class="jm-filter-actions">
+        <a href="{% url 'job_matches' %}" class="jm-reset-link">Reset</a>
+        <button type="submit" class="jm-button jm-button-dark">Apply filters</button>
+      </div>
+    </form>
+    {% if filter_form.errors %}<p class="jm-form-error" role="alert">Enter a valid filter value and try again.</p>{% endif %}
+  </section>
+
+  <div class="jm-content-layout">
+    <main class="jm-results-column" aria-labelledby="job-results-heading">
+      <div class="jm-results-heading">
+        <div>
+          <p class="jm-section-kicker">Personalized shortlist</p>
+          <h2 id="job-results-heading">Recommended for you</h2>
+        </div>
+        {% if result_count %}
+          {% if result_count < 6 %}
+            <p class="jm-results-note">Only {{ result_count }} suitable result{{ result_count|pluralize }} are currently available. Provider coverage and your filters may limit this set.</p>
+          {% else %}
+            <p class="jm-results-note">Showing up to 10 results per page, ordered by match evidence.</p>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      {% for recommendation in recommendations %}
+        <article class="jm-job-card {% if recommendation.hard_disqualified %}jm-job-card-warning{% endif %}">
+          <div class="jm-job-card-top">
+            <div class="jm-job-card-heading">
+              <div class="jm-card-badges">
+                {% if recommendation.posting.source_name == 'Adzuna' %}
+                  <a href="https://www.adzuna.co.uk/" target="_blank" rel="noopener noreferrer" class="jm-source-attribution">Adzuna</a>
+                {% elif recommendation.posting.source_name == 'Greenhouse' %}
+                  <a href="https://www.greenhouse.com/" target="_blank" rel="noopener noreferrer" class="jm-source-attribution">Greenhouse</a>
+                {% elif recommendation.posting.source_name == 'Jooble' %}
+                  <a href="https://jooble.org/" target="_blank" rel="noopener noreferrer" class="jm-source-attribution">Jooble</a>
+                {% elif recommendation.posting.source_name == 'Lever' %}
+                  <a href="https://www.lever.co/" target="_blank" rel="noopener noreferrer" class="jm-source-attribution">Lever</a>
+                {% elif recommendation.posting.source_name == 'Ashby' %}
+                  <a href="https://www.ashbyhq.com/" target="_blank" rel="noopener noreferrer" class="jm-source-attribution">Ashby</a>
+                {% elif recommendation.posting.source_name == 'Demo fixtures' %}
+                  <span class="jm-source-badge jm-source-badge-demo">Demo data · not live</span>
+                {% else %}
+                  <span class="jm-source-badge">{{ recommendation.posting.source_name }}</span>
+                {% endif %}
+                {% if recommendation.posting.is_active %}<span class="jm-status-badge">Source-observed active</span>{% endif %}
+                {% if recommendation.hard_disqualified %}<span class="jm-warning-badge">Review hard requirement</span>{% endif %}
+              </div>
+              <h3><a href="{% url 'job_match_detail' recommendation.posting.pk %}">{{ recommendation.posting.title }}</a></h3>
+              <p class="jm-company">{{ recommendation.posting.company_name }}</p>
+            </div>
+            <div class="jm-score-box" aria-label="Match score">
+              {% if recommendation.score != None %}
+                <strong>{{ recommendation.score|floatformat:2 }}%</strong>
+                <span>match score</span>
+                {% if recommendation.score_breakdown.score_confidence != None %}<small>{{ recommendation.score_breakdown.score_confidence|floatformat:0 }}% evidence coverage</small>{% endif %}
+              {% else %}
+                <strong class="jm-score-unavailable">—</strong>
+                <span>insufficient evidence</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="jm-job-meta" aria-label="Job details">
+            <span class="jm-meta-item"><span aria-hidden="true">⌖</span>{{ recommendation.posting.location|default:"Location not specified" }}</span>
+            <span class="jm-meta-item"><span aria-hidden="true">◈</span>{{ recommendation.posting.work_mode|title }}</span>
+            {% if recommendation.posting.employment_type %}<span class="jm-meta-item"><span aria-hidden="true">◷</span>{{ recommendation.posting.employment_type }}</span>{% endif %}
+            {% if recommendation.posting.experience_level %}<span class="jm-meta-item"><span aria-hidden="true">◇</span>{{ recommendation.posting.experience_level|title }}</span>{% endif %}
+            {% if recommendation.posting.posted_at %}<span class="jm-meta-item jm-meta-muted">Posted {{ recommendation.posting.posted_at|date:"M j, Y" }}</span>{% endif %}
+          </div>
+
+          {% if recommendation.posting.salary_min != None or recommendation.posting.salary_max != None %}
+            <p class="jm-salary"><span aria-hidden="true">▣</span> Salary: {% if recommendation.posting.salary_currency %}{{ recommendation.posting.salary_currency }} {% endif %}{% if recommendation.posting.salary_min != None %}{{ recommendation.posting.salary_min|floatformat:0 }}{% endif %}{% if recommendation.posting.salary_min != None and recommendation.posting.salary_max != None %} – {% endif %}{% if recommendation.posting.salary_max != None %}{{ recommendation.posting.salary_max|floatformat:0 }}{% endif %}</p>
+          {% endif %}
+
+          <p class="jm-explanation">{{ recommendation.explanation }}</p>
+
+          <section class="jm-evidence" aria-label="Match evidence">
+            <div class="jm-evidence-header">
+              <h4>Match evidence</h4>
+              <a href="{% url 'job_match_detail' recommendation.posting.pk %}">View score breakdown →</a>
+            </div>
+            <div class="jm-evidence-columns">
+              <div>
+                <p class="jm-evidence-label jm-evidence-label-good">Matched skills</p>
+                <div class="jm-chip-list">
+                  {% for skill in recommendation.matched_skills %}<span class="jm-chip jm-chip-good">{{ skill }}</span>{% empty %}<span class="jm-evidence-empty">No direct skill evidence</span>{% endfor %}
+                </div>
+              </div>
+              <div>
+                <p class="jm-evidence-label jm-evidence-label-missing">Missing skills</p>
+                <div class="jm-chip-list">
+                  {% for skill in recommendation.missing_skills %}<span class="jm-chip jm-chip-missing">{{ skill }}</span>{% empty %}<span class="jm-evidence-empty">No missing skills recorded</span>{% endfor %}
+                </div>
+              </div>
+            </div>
+            {% if recommendation.unverified_requirements %}
+              <div class="jm-unverified-row"><strong>Unverified requirements:</strong> {% for item in recommendation.unverified_requirements %}<span>{{ item }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+            {% endif %}
+          </section>
+
+          <footer class="jm-job-card-footer">
+            <div class="jm-freshness">
+              <span>Source: {{ recommendation.posting.source_name }}</span>
+              {% if recommendation.posting.last_seen_at %}<span>Last seen {{ recommendation.posting.last_seen_at|date:"M j, Y, P" }} UTC</span>{% endif %}
+              <span>Employer status is not independently verified.</span>
+            </div>
+            <div class="jm-card-actions">
+              <form method="post" action="{% url 'api_job_save' recommendation.posting.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="jm-button jm-button-ghost">{% if recommendation.posting.pk in saved_posting_ids %}Unsave{% else %}Save job{% endif %}</button>
+              </form>
+              {% if recommendation.application_url %}<a href="{{ recommendation.application_url }}" target="_blank" rel="noopener noreferrer" class="jm-button jm-button-primary">View original / Apply ↗</a>{% else %}<span class="jm-button jm-button-disabled" aria-disabled="true">Application link unavailable</span>{% endif %}
+            </div>
+          </footer>
+          <p class="jm-apply-note">Apply opens the original listing. Nexaris does not submit applications.</p>
+        </article>
+      {% empty %}
+        <section class="jm-empty-state" role="status">
+          <div class="jm-empty-icon" aria-hidden="true">⌕</div>
+          <h3>{% if provider_configured %}No ranked matches yet{% else %}No provider-backed matches available{% endif %}</h3>
+          <p>{% if provider_configured %}Try broadening your filters or refresh after saving your preferences. Provider failures do not delete previously stored jobs.{% else %}Configure a permitted job source before expecting real listings. Demo fixtures remain clearly labelled and are not vacancies.{% endif %}</p>
+          <div class="jm-empty-actions">
+            <a href="{% url 'job_preferences' %}" class="jm-button jm-button-secondary">Review preferences</a>
+            <form method="post" action="{% url 'job_matches_refresh' %}" data-refresh-form>
+              {% csrf_token %}
+              <button type="submit" class="jm-button jm-button-primary" data-refresh-button>Refresh listings</button>
+            </form>
+          </div>
+        </section>
+      {% endfor %}
+
+      {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="jm-pagination" aria-label="Job match pages">
+          {% if page_obj.has_previous %}<a href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page_obj.previous_page_number }}">← Previous</a>{% else %}<span></span>{% endif %}
+          <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+          {% if page_obj.has_next %}<a href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>{% else %}<span></span>{% endif %}
+        </nav>
+      {% endif %}
+    </main>
+
+    <aside class="jm-sidebar">
+      <section class="jm-sidebar-card jm-preferences-card">
+        <p class="jm-section-kicker">Current search</p>
+        <h2>{{ preferences.remote_scope|title }}</h2>
+        <p>{% if preferences.target_roles %}{{ preferences.target_roles|join:", " }}{% else %}Any target role{% endif %}</p>
+        {% if preferences.locations %}<div class="jm-sidebar-detail"><span>Locations</span><strong>{{ preferences.locations|join:", " }}</strong></div>{% endif %}
+        <a href="{% url 'job_preferences' %}" class="jm-sidebar-link">Edit search preferences →</a>
+      </section>
+
+      <section class="jm-sidebar-card">
+        <div class="jm-sidebar-card-header"><h2>Source status</h2><span class="jm-status-dot {% if provider_configured %}jm-status-dot-ready{% endif %}"></span></div>
+        {% if provider_configured %}
+          <p><strong>{{ provider_name }}</strong> is available for a manual refresh.</p>
+          {% if provider_is_demo %}<p class="jm-sidebar-warning">Development fixtures are not real vacancies.</p>{% endif %}
+          {% if provider_attribution_url %}<a href="{{ provider_attribution_url }}" target="_blank" rel="noopener noreferrer" class="jm-sidebar-link">Source attribution ↗</a>{% endif %}
+          {% if provider_documentation_url %}<a href="{{ provider_documentation_url }}" target="_blank" rel="noopener noreferrer" class="jm-sidebar-link">Provider documentation ↗</a>{% endif %}
+        {% else %}
+          <p>No permitted provider is configured. Stored results should be treated as potentially stale.</p>
+        {% endif %}
+        <p class="jm-sidebar-footnote">A source-observed listing is not an employer legitimacy or availability verification.</p>
+      </section>
+
+      <section class="jm-sidebar-card">
+        <h2>How matching works</h2>
+        <p>Scores use deterministic evidence from the saved resume: required skills 50%, preferred skills 15%, experience 15%, projects 10%, and education 10%.</p>
+        <div class="jm-score-legend"><span><i class="jm-legend-dot jm-legend-good"></i>Matched</span><span><i class="jm-legend-dot jm-legend-missing"></i>Missing</span><span><i class="jm-legend-dot jm-legend-unverified"></i>Unverified</span></div>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/job-matches.js' %}"></script>
+{% endblock %}

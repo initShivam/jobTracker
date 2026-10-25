@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Job Matching Preferences{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 text-slate-800">
+  <a href="{% url 'job_matches' %}" class="text-xs font-semibold text-indigo-700 no-underline">← Back to Job Matches</a>
+  <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">Job matching preferences</h1>
+  <p class="mt-2 text-sm text-slate-500">Tell the engine what to search for. These settings filter listings before ranking; they do not fabricate missing resume evidence.</p>
+  <form method="post" class="mt-6 bg-white rounded-2xl border border-slate-200/80 shadow-card p-6 sm:p-8 space-y-6">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+      <div class="sm:col-span-2"><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Target roles</label>{{ form.target_roles }}{% if form.target_roles.help_text %}<p class="mt-1 text-xs text-slate-400">{{ form.target_roles.help_text }}</p>{% endif %}{% for error in form.target_roles.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}</div>
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Locations</label>{{ form.locations }}</div>
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Countries</label>{{ form.countries }}<p class="mt-1 text-xs text-slate-400">Use names or codes such as India / in.</p></div>
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Search scope</label>{{ form.remote_scope }}</div>
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Work mode</label>{{ form.work_mode }}</div>
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Experience level</label>{{ form.experience_level }}</div>
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Employment types</label>{{ form.employment_types }}</div>
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Minimum salary</label>{{ form.salary_min }}</div>
+      <div><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Salary currency</label>{{ form.salary_currency }}</div>
+      <div class="sm:col-span-2"><label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">Excluded terms</label>{{ form.excluded_terms }}<p class="mt-1 text-xs text-slate-400">{{ form.excluded_terms.help_text }}</p></div>
+    </div>
+    <div class="pt-4 border-t border-slate-100 flex flex-wrap justify-end gap-3"><a href="{% url 'job_matches' %}" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 no-underline">Cancel</a><button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer">Save preferences</button></div>
+  </form>
+</div>
+{% endblock %}

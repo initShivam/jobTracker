@@ -190,6 +190,22 @@ class ApplicationCreateView(LoginRequiredMixin, CreateView):
     template_name = "applications/application_form.html"
     success_url = reverse_lazy("application_list")
 
+    def get_initial(self):
+        initial = super().get_initial()
+        # Job Matches can hand off a real posting to the existing application
+        # tracker. Whitelist and bound these values; the model form still
+        # validates every field before it is saved.
+        for field, limit in (
+            ("company", 200),
+            ("role", 200),
+            ("location", 150),
+            ("job_link", 200),
+        ):
+            value = self.request.GET.get(field, "").strip()
+            if value:
+                initial[field] = value[:limit]
+        return initial
+
     def form_valid(self, form):
         form.instance.user = self.request.user
 

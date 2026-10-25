@@ -1,6 +1,16 @@
 from django.contrib import admin
 
-from .models import JobApplication
+from .models import (
+    CandidateResumeSnapshot,
+    JobApplication,
+    JobPosting,
+    JobPostingSource,
+    JobProviderSync,
+    JobPreference,
+    JobRecommendation,
+    JobSkillRequirement,
+    SavedJob,
+)
 
 
 @admin.register(JobApplication)
@@ -113,4 +123,72 @@ class JobApplicationAdmin(admin.ModelAdmin):
             },
         ),
 
+    )
+
+
+@admin.register(JobPosting)
+class JobPostingAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "company_name",
+        "source_name",
+        "country",
+        "work_mode",
+        "is_active",
+        "last_seen_at",
+    )
+    search_fields = ("title", "company_name", "location", "description")
+    list_filter = ("source_name", "work_mode", "is_active", "requirements_status")
+    readonly_fields = ("first_seen_at", "last_seen_at", "created_at", "updated_at")
+
+
+@admin.register(JobPreference)
+class JobPreferenceAdmin(admin.ModelAdmin):
+    list_display = ("user", "remote_scope", "work_mode", "experience_level", "updated_at")
+    search_fields = ("user__username", "user__email")
+
+
+@admin.register(JobRecommendation)
+class JobRecommendationAdmin(admin.ModelAdmin):
+    list_display = ("user", "posting", "score", "hard_disqualified", "score_version", "calculated_at")
+    list_filter = ("hard_disqualified", "score_version")
+    search_fields = ("user__username", "posting__title", "posting__company_name")
+
+
+@admin.register(SavedJob)
+class SavedJobAdmin(admin.ModelAdmin):
+    list_display = ("user", "posting", "saved_at")
+    search_fields = ("user__username", "posting__title", "posting__company_name")
+
+
+admin.site.register(JobPostingSource)
+admin.site.register(JobSkillRequirement)
+admin.site.register(CandidateResumeSnapshot)
+
+
+@admin.register(JobProviderSync)
+class JobProviderSyncAdmin(admin.ModelAdmin):
+    list_display = (
+        "provider_name",
+        "status",
+        "started_at",
+        "completed_at",
+        "fetched",
+        "created",
+        "updated",
+        "expired",
+    )
+    list_filter = ("provider_name", "status")
+    search_fields = ("provider_name", "cycle_id")
+    readonly_fields = (
+        "cycle_id",
+        "started_at",
+        "completed_at",
+        "fetched",
+        "created",
+        "updated",
+        "expired",
+        "rejected",
+        "errors",
+        "created_at",
     )

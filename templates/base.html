@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Job Tracker{% endblock %} | Job Tracker</title>
+  <title>{% block title %}Nexaris{% endblock %} | Nexaris</title>
   <script src="{% static 'js/theme.js' %}"></script>
 
   <!-- Google Fonts: Plus Jakarta Sans & Inter -->
@@ -35,21 +35,21 @@
           },
           colors: {
             brand: {
-              50: '#eff6ff',
-              100: '#dbeafe',
-              200: '#bfdbfe',
-              300: '#93c5fd',
-              400: '#60a5fa',
-              500: '#3b82f6',
-              600: '#2563eb',
-              700: '#1d4ed8',
-              800: '#1e40af',
-              900: '#1e3a8a',
+              50: '#262626',
+              100: '#363636',
+              200: '#3D3D3D',
+              300: '#3D3D3D',
+              400: '#FFA116',
+              500: '#FFA116',
+              600: '#FFA116',
+              700: '#FFA116',
+              800: '#FFA116',
+              900: '#1A1A1A',
             }
           },
           boxShadow: {
-            'card': '0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05)',
-            'card-hover': '0 10px 25px -5px rgba(0, 0, 0, 0.06), 0 8px 10px -6px rgba(0, 0, 0, 0.04)',
+            'card': 'none',
+            'card-hover': 'none',
           }
         }
       }
@@ -119,7 +119,7 @@
   <link rel="stylesheet" href="{% static 'css/theme.css' %}">
 </head>
 
-<body class="bg-slate-50 text-slate-800 antialiased h-screen flex flex-col selection:bg-blue-100 selection:text-blue-900 overflow-hidden">
+  <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
 
   {% if user.is_authenticated %}
   <!-- ================= AUTHENTICATED TOP NAVBAR ================= -->
@@ -135,18 +135,11 @@
         </svg>
       </button>
 
-      <!-- Brand Title with Briefcase Icon -->
-      <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5 no-underline group">
-        <div class="header-brand-icon w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 hidden sm:flex items-center justify-center text-white shadow-sm shadow-blue-500/25 group-hover:scale-105 transition-transform shrink-0">
-          <svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-          </svg>
-        </div>
-        <div class="flex flex-col">
-          <span class="font-extrabold text-base tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors leading-tight">Job<span class="text-blue-600">Tracker</span></span>
-          <span class="text-[10px] text-slate-400 font-medium hidden sm:block">Career Command Center</span>
-        </div>
+      <!-- The supplied image already contains the Nexaris wordmark. -->
+      <a href="{% url 'dashboard' %}" class="nexaris-brand-link flex min-w-0 items-center no-underline" aria-label="Nexaris dashboard">
+        <img src="{% static 'nav.png' %}"
+             alt="Nexaris — Your Career. One Smart Journey."
+             class="nexaris-logo h-10 w-24 object-contain sm:h-12 sm:w-36 lg:w-40">
       </a>
     </div>
 
@@ -183,22 +176,18 @@
   <!-- ================= PUBLIC / GUEST NAVBAR ================= -->
   <header class="w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 shrink-0">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <a href="{% url 'landing' %}" class="flex items-center gap-2.5 no-underline">
-        <div class="header-brand-icon w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-600 hidden sm:flex items-center justify-center text-white shadow-sm shadow-blue-500/25 shrink-0">
-          <svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-          </svg>
-        </div>
-        <span class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900">Job<span class="text-blue-600">Tracker</span></span>
+      <a href="{% url 'landing' %}" class="nexaris-brand-link flex min-w-0 items-center no-underline" aria-label="Nexaris home">
+        <img src="{% static 'nav.png' %}"
+             alt="Nexaris — Your Career. One Smart Journey."
+             class="nexaris-logo h-10 w-28 object-contain sm:h-12 sm:w-36 lg:w-40">
       </a>
 
       <div class="flex items-center gap-2">
         {% include "includes/theme_toggle.html" %}
-        <a href="{% url 'login' %}" class="px-2 sm:px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-slate-100 rounded-xl transition no-underline">
+        <a href="{% url 'login' %}" class="nexaris-action-secondary px-2 sm:px-3.5 py-1.5 text-xs font-semibold no-underline">
           Sign In
         </a>
-        <a href="{% url 'register' %}" class="px-2 sm:px-4 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-xs transition no-underline">
+        <a href="{% url 'register' %}" class="nexaris-action px-2 sm:px-4 py-1.5 text-xs font-semibold no-underline">
           Register
         </a>
       </div>
@@ -207,7 +196,7 @@
   {% endif %}
 
   <!-- ================= BODY / MAIN LAYOUT ================= -->
-  <div class="flex-1 min-h-0 flex overflow-hidden relative">
+  <div class="flex-1 min-h-0 flex relative">
 
     {% if user.is_authenticated %}
     <!-- Mobile Overlay Backdrop -->
@@ -256,10 +245,19 @@
                 <circle cx="11" cy="14" r="3"></circle>
                 <path d="m13.2 16.2 2.3 2.3"></path>
               </svg>
-              <span class="truncate">Resume Analysis</span>
+             <span class="truncate">Resume Analysis</span>
             </a>
 
-            <!-- 4. Add / Add Job -->
+            <!-- 4. Job Matches -->
+            <a href="{% url 'job_matches' %}"
+               class="sidebar-nav-item group {% if request.resolver_match.url_name == 'job_matches' or request.resolver_match.url_name == 'job_preferences' or request.resolver_match.url_name == 'job_matches_refresh' or request.resolver_match.url_name == 'job_match_detail' %}bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25{% else %}text-slate-600 hover:text-blue-700 hover:bg-blue-50/70{% endif %}">
+              <svg class="sidebar-icon {% if request.resolver_match.url_name == 'job_matches' or request.resolver_match.url_name == 'job_preferences' or request.resolver_match.url_name == 'job_match_detail' %}text-white{% else %}text-slate-400 group-hover:text-blue-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path><path d="M8 11h6M11 8v6"></path>
+              </svg>
+              <span class="truncate">Job Matches</span>
+            </a>
+
+             <!-- 5. Add / Add Job -->
             <a href="{% url 'application_create' %}"
                class="sidebar-nav-item group {% if request.resolver_match.url_name == 'application_create' or request.resolver_match.url_name == 'application_update' %}bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25{% else %}text-slate-600 hover:text-blue-700 hover:bg-blue-50/70{% endif %}">
               <svg class="sidebar-icon {% if request.resolver_match.url_name == 'application_create' or request.resolver_match.url_name == 'application_update' %}text-white{% else %}text-slate-400 group-hover:text-blue-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -270,7 +268,7 @@
               <span class="truncate">Add Job</span>
             </a>
 
-            <!-- 5. Profile / My Profile -->
+             <!-- 6. Profile / My Profile -->
             <a href="{% url 'profile' %}"
                class="sidebar-nav-item group {% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'password_change' %}bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25{% else %}text-slate-600 hover:text-blue-700 hover:bg-blue-50/70{% endif %}">
               <svg class="sidebar-icon {% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'password_change' %}text-white{% else %}text-slate-400 group-hover:text-blue-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -291,7 +289,7 @@
           <p class="text-[11px] text-slate-500 leading-relaxed mb-3">
             Organize interviews, track status, and tailor applications smoothly.
           </p>
-          <a href="{% url 'application_create' %}" class="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold no-underline shadow-sm shadow-blue-500/20 transition-all cursor-pointer">
+          <a href="{% url 'application_create' %}" class="sidebar-quick-add inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-semibold no-underline shadow-sm shadow-blue-500/20 transition-all cursor-pointer">
             <svg class="sidebar-icon" width="16" height="16" style="width: 16px !important; height: 16px !important; min-width: 16px !important; min-height: 16px !important;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <path d="M12 5v14M5 12h14"/>
             </svg>
@@ -320,17 +318,21 @@
     {% endif %}
 
     <!-- MAIN SCROLLABLE CONTENT AREA -->
-    <main class="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden flex flex-col">
+    <main class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col">
       <!-- Flash Messages -->
       {% if messages %}
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 w-full">
         {% for message in messages %}
-          <div class="p-3.5 rounded-xl text-xs font-semibold mb-2 flex items-center justify-between shadow-xs {% if message.tags == 'success' %}bg-emerald-50 border border-emerald-200 text-emerald-800{% elif message.tags == 'error' %}bg-rose-50 border border-rose-200 text-rose-800{% elif message.tags == 'warning' %}bg-amber-50 border border-amber-200 text-amber-800{% else %}bg-blue-50 border border-blue-200 text-blue-800{% endif %}" role="alert">
+          <div class="p-3.5 rounded-xl text-xs font-semibold mb-2 flex items-center justify-between shadow-xs {% if message.tags == 'success' %}bg-emerald-50 border border-emerald-200 text-emerald-800{% elif message.tags == 'error' %}bg-rose-50 border border-rose-200 text-rose-800{% elif message.tags == 'warning' %}bg-amber-50 border border-amber-200 text-amber-800{% else %}bg-blue-50 border border-blue-200 text-blue-800{% endif %}"
+               data-notification
+               data-notification-persistent="{% if 'persistent' in message.tags %}true{% else %}false{% endif %}"
+               {% if 'persistent' not in message.tags %}data-auto-dismiss-notification{% endif %}
+               role="alert">
             <div class="flex items-center gap-2">
               <i class="bi {% if message.tags == 'success' %}bi-check-circle-fill text-emerald-600{% elif message.tags == 'error' %}bi-exclamation-triangle-fill text-rose-600{% else %}bi-info-circle-fill text-blue-600{% endif %}"></i>
               <span>{{ message }}</span>
             </div>
-            <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600 text-sm leading-none ml-2 cursor-pointer">&times;</button>
+            <button type="button" data-notification-dismiss aria-label="Dismiss notification" class="text-slate-400 hover:text-slate-600 text-sm leading-none ml-2 cursor-pointer">&times;</button>
           </div>
         {% endfor %}
       </div>
@@ -345,7 +347,7 @@
       <!-- Authenticated Footer -->
       <footer class="mt-auto py-5 border-t border-slate-200/80 bg-white/60 text-slate-400 text-xs text-center">
         <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>&copy; {% now "Y" %} <strong class="text-slate-600">Job Tracker</strong> | All Rights Reserved</span>
+          <span>&copy; {% now "Y" %} <strong class="text-slate-600">Nexaris</strong> | All Rights Reserved</span>
           <span>Built with <i class="bi bi-heart-fill text-rose-500"></i> using Django</span>
         </div>
       </footer>
@@ -371,6 +373,8 @@
       }
     }
   </script>
+
+  <script src="{% static 'js/notifications.js' %}"></script>
 
   {% block extra_js %}{% endblock %}
 </body>

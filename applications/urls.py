@@ -14,6 +14,17 @@ from .views import (
     ResumeAnalysisDetailView,
     ResumeAnalysisDeleteView,
 )
+from .job_views import (
+    ApiJobListView,
+    ApiJobMatchDetailView,
+    ApiJobPreferenceView,
+    ApiJobRefreshView,
+    ApiJobSaveView,
+    JobMatchDetailView,
+    JobMatchesRefreshView,
+    JobMatchesView,
+    JobPreferenceView,
+)
 
 urlpatterns = [
     path("", LandingPageView.as_view(), name="landing"),
@@ -45,5 +56,48 @@ urlpatterns = [
         "resume-analysis/<int:pk>/delete/",
         ResumeAnalysisDeleteView.as_view(),
         name="resume_analysis_delete",
+    ),
+    path("job-matches/", JobMatchesView.as_view(), name="job_matches"),
+    path(
+        "job-matches/preferences/",
+        JobPreferenceView.as_view(),
+        name="job_preferences",
+    ),
+    path(
+        "job-matches/refresh/",
+        JobMatchesRefreshView.as_view(),
+        name="job_matches_refresh",
+    ),
+    path(
+        "job-matches/<int:pk>/",
+        JobMatchDetailView.as_view(),
+        name="job_match_detail",
+    ),
+    path("api/jobs/", ApiJobListView.as_view(), name="api_jobs"),
+    path(
+        "api/jobs/recommended/",
+        ApiJobListView.as_view(),
+        {"recommended": True},
+        name="api_recommended_jobs",
+    ),
+    path(
+        "api/jobs/refresh/",
+        ApiJobRefreshView.as_view(),
+        name="api_jobs_refresh",
+    ),
+    path(
+        "api/jobs/<int:pk>/match-details/",
+        ApiJobMatchDetailView.as_view(),
+        name="api_job_match_details",
+    ),
+    path(
+        "api/jobs/<int:pk>/save/",
+        ApiJobSaveView.as_view(),
+        name="api_job_save",
+    ),
+    path(
+        "api/job-preferences/",
+        ApiJobPreferenceView.as_view(),
+        name="api_job_preferences",
     ),
 ]

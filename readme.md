@@ -28,6 +28,7 @@ Instead of maintaining spreadsheets, this application provides a centralized das
 - 📝 Personal Notes
 - 📱 Responsive Bootstrap UI
 - 🗄 PostgreSQL Database
+- 🤖 Optional scheduled job discovery and resume-based recommendations
 
 ---
 
@@ -50,6 +51,7 @@ Instead of maintaining spreadsheets, this application provides a centralized das
 ### Other
 - Pillow
 - python-dotenv
+- Celery and Redis for optional background job discovery
 
 ---
 
@@ -180,6 +182,13 @@ http://127.0.0.1:8000/
 - Email Notifications
 - Analytics Dashboard
 - Application Timeline
+
+## 🤖 Automatic Job Discovery
+
+The automatic provider synchronization and recommendation workflow is documented
+in [`AUTOMATIC_JOB_DISCOVERY.md`](AUTOMATIC_JOB_DISCOVERY.md). It uses Celery
+and Redis only when `JOB_DISCOVERY_ENABLED=True`; manual refresh remains
+available and no application is ever submitted automatically.
 
 ---
 

@@ -3,7 +3,7 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.db import models
 import os
 
-from .models import JobApplication, ResumeAnalysis
+from .models import JobApplication, JobPreference, ResumeAnalysis
 from .validators import validate_resume_upload
 
 
@@ -227,3 +227,119 @@ class ResumeAnalysisForm(forms.ModelForm):
             if not existing:
                 self.add_error("existing_application", "Choose an existing resume.")
         return cleaned_data
+
+
+class JobPreferenceForm(forms.ModelForm):
+    """Persist explicit discovery preferences as bounded JSON lists."""
+
+    target_roles = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "Python Developer, Data Analyst"}),
+        help_text="Separate roles with commas or new lines.",
+    )
+    locations = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Bengaluru, Mumbai"}),
+    )
+    countries = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "in, us, gb"}),
+        help_text="Use country names or two-letter provider codes.",
+    )
+    employment_types = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "Full-time, Internship"}),
+    )
+    excluded_terms = forms.CharField(
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "night shift, commission"}),
+        help_text="Listings containing these terms are excluded.",
+    )
+
+    class Meta:
+        model = JobPreference
+        fields = [
+            "target_roles",
+            "locations",
+            "countries",
+            "remote_scope",
+            "work_mode",
+            "experience_level",
+            "employment_types",
+            "salary_min",
+            "salary_currency",
+            "excluded_terms",
+        ]
+
+    LIST_FIELDS = (
+        "target_roles",
+        "locations",
+        "countries",
+        "employment_types",
+        "excluded_terms",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in self.LIST_FIELDS:
+            value = self.instance.__dict__.get(name) or []
+            self.initial[name] = ", ".join(str(item) for item in value)
+        for field in self.fields.values():
+            field.widget.attrs.setdefault("class", "form-control")
+
+    @staticmethod
+    def _split(value: str) -> list[str]:
+        values = []
+        for item in value.replace("\n", ",").split(","):
+            item = " ".join(item.split()).strip()
+            if item and item not in values:
+                values.append(item)
+        if len(values) > 30:
+            raise forms.ValidationError("Please provide no more than 30 values.")
+        return values
+
+    def clean_target_roles(self):
+        return self._split(self.cleaned_data.get("target_roles", ""))
+
+    def clean_locations(self):
+        return self._split(self.cleaned_data.get("locations", ""))
+
+    def clean_countries(self):
+        return [item.casefold() for item in self._split(self.cleaned_data.get("countries", ""))]
+
+    def clean_employment_types(self):
+        return self._split(self.cleaned_data.get("employment_types", ""))
+
+    def clean_excluded_terms(self):
+        return self._split(self.cleaned_data.get("excluded_terms", ""))
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        for name in self.LIST_FIELDS:
+            setattr(instance, name, self.cleaned_data.get(name, []))
+        if commit:
+            instance.save()
+        return instance
+
+
+class JobMatchesFilterForm(forms.Form):
+    query = forms.CharField(required=False, label="Search")
+    work_mode = forms.ChoiceField(
+        required=False,
+        choices=[("", "All work modes"), ("remote", "Remote"), ("hybrid", "Hybrid"), ("onsite", "On-site")],
+    )
+    country = forms.CharField(required=False)
+    source = forms.ChoiceField(
+        required=False,
+        choices=[
+            ("", "All sources"),
+            ("Adzuna", "Adzuna"),
+            ("Greenhouse", "Greenhouse"),
+            ("Ashby", "Ashby"),
+            ("Jooble", "Jooble"),
+            ("Lever", "Lever"),
+            ("Demo fixtures", "Demo data"),
+        ],
+    )
+    saved = forms.BooleanField(required=False)
+    minimum_score = forms.DecimalField(required=False, min_value=0, max_value=100)
