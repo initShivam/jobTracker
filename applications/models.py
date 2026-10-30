@@ -221,7 +221,12 @@ class JobApplication(models.Model):
 
 
 class ResumeAnalysis(models.Model):
-    """A private, persisted comparison between a resume and a job description."""
+    """A private ATS compatibility review or job-specific resume match."""
+
+    ANALYSIS_TYPE_CHOICES = [
+        ("job_match", "Job-Specific Analysis"),
+        ("ats", "ATS Score"),
+    ]
 
     user = models.ForeignKey(
         User,
@@ -242,6 +247,13 @@ class ResumeAnalysis(models.Model):
         null=True,
         related_name="resume_analyses",
     )
+    source_job = models.ForeignKey(
+        "JobPosting",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="resume_analyses",
+    )
     # Only new uploads are stored here. Existing profile/application resumes
     # are referenced so deleting an analysis cannot delete those source files.
     resume = models.FileField(
@@ -250,7 +262,9 @@ class ResumeAnalysis(models.Model):
         null=True,
         storage=PrivateAnalysisStorage(),
     )
-    job_description = models.TextField()
+    analysis_type = models.CharField(max_length=20, choices=ANALYSIS_TYPE_CHOICES, default="job_match", db_index=True)
+    scoring_model_version = models.CharField(max_length=30, default="job_match_v1")
+    job_description = models.TextField(blank=True, default="")
     parsed_resume = models.JSONField(default=dict, blank=True)
     parsed_job = models.JSONField(default=dict, blank=True)
     match_score = models.DecimalField(
@@ -304,6 +318,34 @@ class ResumeAnalysis(models.Model):
         super().delete(*args, **kwargs)
         if stored_resume:
             stored_resume.delete(save=False)
+
+
+class Resume(models.Model):
+    """Structured, user-owned resume content kept separate from its template."""
+
+    STATUS_CHOICES = [("draft", "Draft"), ("final", "Final")]
+    TEMPLATE_CHOICES = [
+        ("ats_classic", "ATS Classic"),
+        ("modern", "Modern Professional"),
+        ("technical", "Technical Resume"),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="resumes")
+    title = models.CharField(max_length=160, default="My Resume")
+    content = models.JSONField(default=dict, blank=True)
+    target_role = models.CharField(max_length=200, blank=True)
+    template = models.CharField(max_length=24, choices=TEMPLATE_CHOICES, default="ats_classic")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="draft")
+    parent = models.ForeignKey("self", on_delete=models.SET_NULL, blank=True, null=True, related_name="versions")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [models.Index(fields=["user", "-updated_at"], name="resume_owner_updated_idx")]
+
+    def __str__(self):
+        return f"{self.title} ({self.user.username})"
 
 
 class JobPosting(models.Model):

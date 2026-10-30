@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Resume Analysis Result{% endblock %}
+{% block title %}Job Match Analysis{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6 text-slate-800">
   <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
     <div>
       <a href="{% url 'resume_analysis' %}" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 no-underline mb-3">← Back to Resume Analysis</a>
-      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Analysis Result</h1>
-      <p class="mt-2 text-sm text-slate-500">Created {{ analysis.created_at|date:"d M Y, h:i A" }} · This is an estimated evidence match, not a hiring prediction.</p>
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Job-Specific Analysis</h1>
+      <p class="mt-2 text-sm text-slate-500">Created {{ analysis.created_at|date:"d M Y, h:i A" }} · Job Match Score based on the supplied job description. Not a hiring prediction.{% if analysis.source_job %} Job: {{ analysis.source_job.title }} at {{ analysis.source_job.company_name }}.{% endif %}</p>
     </div>
     <form method="post" action="{% url 'resume_analysis_delete' analysis.pk %}" onsubmit="return confirm('Delete this analysis?');">
       {% csrf_token %}
@@ -42,9 +42,9 @@
              </div>
            </div>
            <div class="flex-1">
-             <div class="flex items-center justify-between gap-3"><h2 class="text-xl font-bold text-slate-900">Overall Match Score</h2>{% if analysis.match_score != None %}<span class="text-sm font-extrabold text-indigo-600">{{ analysis.match_score|floatformat:2 }}%</span>{% else %}<span class="text-sm font-extrabold text-slate-500">Insufficient information</span>{% endif %}</div>
+             <div class="flex items-center justify-between gap-3"><h2 class="text-xl font-bold text-slate-900">Overall Match Score <span class="text-xs text-slate-500">(Job Match)</span></h2>{% if analysis.match_score != None %}<span class="text-sm font-extrabold text-indigo-600">{{ analysis.match_score|floatformat:2 }}%</span>{% else %}<span class="text-sm font-extrabold text-slate-500">Insufficient information</span>{% endif %}</div>
              <div class="mt-3 h-3 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-500" style="width:{% if analysis.match_score != None %}{{ analysis.match_score }}{% else %}0{% endif %}%"></div></div>
-             <p class="mt-4 text-xs leading-relaxed text-slate-500">The score is on a 0–100 scale and is displayed directly as a percentage. It uses normalized skill evidence from the resume, including experience and projects. Components with stated requirements but unreliable extraction are shown as insufficient information rather than 0%.</p>
+             <p class="mt-4 text-xs leading-relaxed text-slate-500">The Job Match Score compares extracted resume evidence with requirements in the supplied job description; it is not an employer ATS result or selection probability.</p>
              {% if analysis.score_confidence != None %}<p class="mt-2 text-xs text-slate-500">Evidence coverage: <strong class="text-slate-700">{{ analysis.score_confidence|floatformat:2 }}%</strong> of applicable component weight · {{ analysis.score_status|title }}</p>{% endif %}
              <div class="mt-4 flex flex-wrap gap-2">
               {% for factor in analysis.score_factors %}<span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-600">{{ factor.name }} · weight {{ factor.weight_percent|floatformat:0 }}%: {% if factor.score != None %}{{ factor.score|floatformat:2 }}%{% else %}Insufficient information{% endif %}</span>{% endfor %}

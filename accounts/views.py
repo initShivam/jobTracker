@@ -4,12 +4,15 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.core.exceptions import SuspiciousFileOperation
 from django.http import FileResponse, Http404
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.views import View
 from django.views.generic import CreateView, UpdateView
-from .forms import RegisterForm, ProfileForm
+from .forms import RegisterForm, ProfileForm, ProfileResumeReviewForm
 from .models import Profile
+from applications.services.resume_profile_import import extract_profile_suggestions
+from applications.services.resume_ai import ResumeAnalysisError
+from applications.services.resume_extractor import ResumeExtractionError
 
 class RegisterView(CreateView):
     form_class = RegisterForm
@@ -130,6 +133,75 @@ class ProfileView(LoginRequiredMixin, UpdateView):
         )
 
         return super().form_valid(form)
+
+
+class ProfileResumeImportView(LoginRequiredMixin, View):
+    """Extract suggestions from only the signed-in user's existing resume."""
+
+    def get(self, request, *args, **kwargs):
+        return redirect("profile")
+
+    def post(self, request, *args, **kwargs):
+        try:
+            profile = request.user.profile
+            if not profile.resume:
+                messages.info(request, "Upload a PDF or DOCX resume on your profile first.")
+                return redirect("profile")
+            with profile.resume.open("rb") as resume_file:
+                suggestions = extract_profile_suggestions(resume_file)
+        except (Profile.DoesNotExist, OSError, SuspiciousFileOperation):
+            messages.error(request, "Your saved resume could not be opened. Upload it again or edit your profile manually.")
+            return redirect("profile")
+        except (ResumeAnalysisError, ResumeExtractionError) as exc:
+            messages.error(request, f"We couldn't read profile information from this resume: {exc}")
+            return redirect("profile")
+        except Exception:
+            messages.error(request, "Resume extraction is temporarily unavailable. You can still edit your profile manually.")
+            return redirect("profile")
+
+        if not any(suggestions.values()):
+            messages.info(request, "No supported profile details were found. You can still edit your profile manually.")
+            return redirect("profile")
+        form = ProfileResumeReviewForm(user=request.user, profile=profile, suggestions=suggestions)
+        return render(request, "accounts/profile_resume_review.html", {
+            "form": form,
+            "review_rows": form.review_rows,
+            "profile": profile,
+        })
+
+
+class ProfileResumeImportConfirmView(LoginRequiredMixin, View):
+    def post(self, request, *args, **kwargs):
+        profile = request.user.profile
+        form = ProfileResumeReviewForm(request.POST, user=request.user, profile=profile)
+        if not form.is_valid():
+            return render(request, "accounts/profile_resume_review.html", {
+                "form": form,
+                "review_rows": form.review_rows,
+                "profile": profile,
+            }, status=400)
+
+        user_fields = {"first_name", "last_name", "email"}
+        profile_fields = {"phone_number", "address", "headline", "linkedin", "github", "portfolio", "other_links"}
+        accepted = []
+        for name, _label, _kind in ProfileResumeReviewForm.FIELD_LABELS:
+            if request.POST.get(f"accept_{name}") != "1":
+                continue
+            value = form.cleaned_data[name]
+            if not value:
+                continue
+            if name in user_fields:
+                setattr(request.user, name, value)
+                accepted.append(name)
+            elif name in profile_fields:
+                setattr(profile, name, value)
+                accepted.append(name)
+        if user_fields.intersection(accepted):
+            request.user.save(update_fields=list(user_fields.intersection(accepted)))
+        if profile_fields.intersection(accepted):
+            profile.save(update_fields=list(profile_fields.intersection(accepted) | {"updated_at"}))
+        messages.success(request, f"Profile updated with {len(accepted)} approved resume suggestion(s)." if accepted else "No resume suggestions were applied.")
+        return redirect("profile")
 
 class ProfileResumeDownloadView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):

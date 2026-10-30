@@ -13,6 +13,12 @@ from .views import (
     ResumeAnalysisSubmitView,
     ResumeAnalysisDetailView,
     ResumeAnalysisDeleteView,
+    ResumeBuilderView,
+    ResumeBuilderDeleteView,
+    ResumePreviewView,
+    ResumeImportView,
+    resume_duplicate_view,
+    resume_ai_suggest_view,
 )
 from .job_views import (
     ApiJobListView,
@@ -42,6 +48,14 @@ urlpatterns = [
     path("applications/<int:pk>/resume/", resume_download_view, name="resume_download"),
     path("applications/<int:pk>/delete/", ApplicationDeleteView.as_view(), name="application_delete"),
     path("resume-analysis/", ResumeAnalysisView.as_view(), name="resume_analysis"),
+    path("resumes/", ResumeBuilderView.as_view(), name="resume_builder"),
+    path("resumes/new/", ResumeBuilderView.as_view(), name="resume_builder_new"),
+    path("resumes/import/", ResumeImportView.as_view(), name="resume_builder_import"),
+    path("resumes/<int:pk>/edit/", ResumeBuilderView.as_view(), name="resume_builder_edit"),
+    path("resumes/<int:pk>/delete/", ResumeBuilderDeleteView.as_view(), name="resume_builder_delete"),
+    path("resumes/<int:pk>/duplicate/", resume_duplicate_view, name="resume_builder_duplicate"),
+    path("resumes/<int:pk>/preview/", ResumePreviewView.as_view(), name="resume_builder_preview"),
+    path("resumes/<int:pk>/ai-suggest/", resume_ai_suggest_view, name="resume_builder_ai_suggest"),
     path(
         "resume-analysis/analyze/",
         ResumeAnalysisSubmitView.as_view(),

@@ -1,0 +1,2 @@
+{% extends "base.html" %}
+{% block content %}<section class="max-w-xl mx-auto px-4 py-12"><div class="bg-white border rounded-2xl p-6"><h1 class="text-xl font-bold">Delete resume?</h1><p class="my-4 text-sm text-slate-600">Delete “{{ object.title }}” permanently?</p><form method="post">{% csrf_token %}<button class="px-4 py-2 rounded-lg bg-rose-600 text-white">Delete</button> <a href="{% url 'resume_builder' %}">Cancel</a></form></div></section>{% endblock %}

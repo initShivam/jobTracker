@@ -4,7 +4,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 from django.db import transaction
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.views.generic import (
@@ -17,12 +17,157 @@ from django.views.generic import (
     DeleteView,
 )
 import os
+import json
 
-from .forms import JobApplicationForm, ResumeAnalysisForm
-from .models import JobApplication, ResumeAnalysis
-from .services.resume_ai import ResumeAnalysisError
-from .services.resume_extractor import ResumeExtractionError
+from .forms import JobApplicationForm, ResumeAnalysisForm, ResumeImportForm, StructuredResumeForm
+from .models import JobApplication, Resume, ResumeAnalysis
+from .services.resume_ai import ResumeAnalysisError, improve_resume_section, parse_resume
+from .services.resume_extractor import ResumeExtractionError, extract_resume_text
 from .services.resume_pipeline import run_resume_analysis
+from .services.resume_ats import SCORING_VERSION as ATS_SCORING_VERSION, analyze_ats_resume
+
+
+class ResumeBuilderView(LoginRequiredMixin, TemplateView):
+    """Private structured resume list/editor; generation remains explicitly opt-in."""
+
+    template_name = "applications/resume_builder.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        resume_id = self.kwargs.get("pk")
+        instance = get_object_or_404(Resume, pk=resume_id, user=self.request.user) if resume_id else None
+        context["form"] = kwargs.get("form") or StructuredResumeForm(instance=instance)
+        context["resumes"] = Resume.objects.filter(user=self.request.user)
+        context["editing"] = instance
+        context["resume_content"] = instance.content if instance else self.profile_seed()
+        context["show_editor"] = self.request.resolver_match.url_name != "resume_builder"
+        return context
+
+    def profile_seed(self):
+        profile = getattr(self.request.user, "profile", None)
+        user = self.request.user
+        return {"personal": {"name": user.get_full_name() or user.username, "email": user.email,
+                "phone": getattr(profile, "phone_number", ""), "location": getattr(profile, "address", ""),
+                "linkedin": getattr(profile, "linkedin", ""), "github": getattr(profile, "github", ""),
+                "portfolio": getattr(profile, "portfolio", "")},
+                "summary": getattr(profile, "bio", ""), "education": [], "experiences": [],
+                "internships": [], "skills": [], "projects": [], "certifications": [],
+                "achievements": [], "coursework": [], "languages": []}
+
+    def post(self, request, *args, **kwargs):
+        resume_id = kwargs.get("pk")
+        instance = get_object_or_404(Resume, pk=resume_id, user=request.user) if resume_id else None
+        form = StructuredResumeForm(request.POST, instance=instance)
+        if form.is_valid():
+            raw_content = request.POST.get("resume_data") or request.POST.get("content", "")
+            if len(raw_content) > 100000:
+                form.add_error(None, "Resume details exceed the allowed size.")
+                return self.render_to_response(self.get_context_data(form=form, **kwargs), status=400)
+            try:
+                content = json.loads(raw_content) if raw_content else (instance.content if instance else self.profile_seed())
+            except (TypeError, json.JSONDecodeError):
+                form.add_error(None, "Some resume details could not be saved. Please review the form and try again.")
+                return self.render_to_response(self.get_context_data(form=form, **kwargs), status=400)
+            if not isinstance(content, dict):
+                form.add_error(None, "Resume details are invalid or exceed the allowed size.")
+                return self.render_to_response(self.get_context_data(form=form, **kwargs), status=400)
+            resume = form.save(commit=False)
+            resume.user = request.user
+            resume.content = content
+            resume.save()
+            messages.success(request, "Resume draft saved.")
+            return redirect("resume_builder_edit", pk=resume.pk)
+        return self.render_to_response(self.get_context_data(form=form, **kwargs), status=400)
+
+
+class ResumeBuilderDeleteView(LoginRequiredMixin, DeleteView):
+    model = Resume
+    template_name = "applications/resume_builder_confirm_delete.html"
+    success_url = reverse_lazy("resume_builder")
+
+    def get_queryset(self):
+        return Resume.objects.filter(user=self.request.user)
+
+
+class ResumePreviewView(LoginRequiredMixin, DetailView):
+    model = Resume
+    template_name = "applications/resume_preview.html"
+    context_object_name = "resume"
+
+    def get_queryset(self):
+        return Resume.objects.filter(user=self.request.user)
+
+
+class ResumeImportView(LoginRequiredMixin, FormView):
+    template_name = "applications/resume_import.html"
+    form_class = ResumeImportForm
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def form_valid(self, form):
+        profile = getattr(self.request.user, "profile", None)
+        source = profile.resume if form.cleaned_data["source"] == "profile" else form.cleaned_data["resume_file"]
+        try:
+            text = extract_resume_text(source)
+            parsed = parse_resume(text).model_dump(mode="json")
+        except (ResumeAnalysisError, ResumeExtractionError) as exc:
+            form.add_error(None, str(exc))
+            return self.form_invalid(form)
+        except Exception:
+            form.add_error(None, "The resume could not be imported. Check the file and AI configuration, then try again.")
+            return self.form_invalid(form)
+        finally:
+            try:
+                source.close()
+            except Exception:
+                pass
+        content = {
+            "personal": {k: parsed.get(k) or "" for k in ("name", "email", "phone")},
+            "summary": "", "education": [{"degree": item} for item in parsed.get("education", [])],
+            "experiences": [{"company": e.get("company") or "", "role": e.get("role") or "", "bullets": e.get("description") or ""} for e in parsed.get("experiences", [])],
+            "internships": [], "skills": parsed.get("skills", []),
+            "projects": [{"name": p.get("name") or "", "description": p.get("description") or "", "technologies": ", ".join(p.get("skills_used") or [])} for p in parsed.get("projects", [])],
+            "certifications": parsed.get("certifications", []), "achievements": [], "coursework": [], "languages": [],
+        }
+        resume = Resume.objects.create(user=self.request.user, title="Imported Resume", content=content)
+        messages.success(self.request, "Resume imported as a new draft. Review the extracted details before using it.")
+        return redirect("resume_builder_edit", pk=resume.pk)
+
+
+@login_required
+def resume_duplicate_view(request, pk):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    source = get_object_or_404(Resume, pk=pk, user=request.user)
+    duplicate = Resume.objects.create(user=request.user, title=f"{source.title} (Copy)",
+        content=source.content, target_role=source.target_role, template=source.template,
+        status="draft", parent=source)
+    messages.success(request, "Resume copied as a new draft.")
+    return redirect("resume_builder_edit", pk=duplicate.pk)
+
+
+@login_required
+def resume_ai_suggest_view(request, pk):
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    resume = get_object_or_404(Resume, pk=pk, user=request.user)
+    try:
+        payload = json.loads(request.body or "{}")
+        section = payload.get("section", "summary")
+        facts = payload.get("facts", resume.content)
+        if not isinstance(facts, dict) or len(json.dumps(facts)) > 100000:
+            return JsonResponse({"error": "The resume details are invalid or too large."}, status=400)
+        result = improve_resume_section(section, facts, resume.target_role)
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({"error": "Could not read the resume details. Please try again."}, status=400)
+    except ResumeAnalysisError as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
+    except Exception:
+        return JsonResponse({"error": "AI suggestions are temporarily unavailable. Your resume has not been changed."}, status=503)
+    return JsonResponse({"suggestion": result.revised_content, "notes": result.notes, "questions": result.questions})
 
 
 # Landing Page
@@ -294,7 +439,7 @@ class ResumeAnalysisView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["form"] = ResumeAnalysisForm(user=self.request.user)
+        context["form"] = kwargs.get("form") or ResumeAnalysisForm(user=self.request.user)
         context["analyses"] = ResumeAnalysis.objects.filter(
             user=self.request.user
         ).select_related("source_application")
@@ -314,6 +459,7 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["form"] = kwargs.get("form") or self.get_form()
         context["analyses"] = ResumeAnalysis.objects.filter(
             user=self.request.user
         ).select_related("source_application")
@@ -346,7 +492,9 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
             analysis.user = owner
             analysis.source_application = existing_application
             analysis.source_profile = source_profile
+            analysis.source_job = form.cleaned_data.get("job_posting") if analysis.analysis_type == "job_match" else None
             analysis.resume = uploaded
+            analysis.scoring_model_version = ATS_SCORING_VERSION if analysis.analysis_type == "ats" else "job_match_v1"
             analysis.status = "processing"
             analysis.save()
 
@@ -355,10 +503,12 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
         else:
             resume_source = analysis.resume if uploaded else existing_application.resume
         try:
-            result = run_resume_analysis(
-                resume_source,
-                analysis.job_description,
-            )
+            if analysis.analysis_type == "ats":
+                result = analyze_ats_resume(resume_source)
+            else:
+                if not analysis.job_description.strip():
+                    raise ResumeAnalysisError("Provide a job description or choose a saved job listing.")
+                result = run_resume_analysis(resume_source, analysis.job_description)
         except (ResumeAnalysisError, ResumeExtractionError) as exc:
             analysis.status = "failed"
             analysis.error_message = str(exc)
@@ -383,20 +533,20 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
                 pass
 
         try:
-            for field in (
-                "parsed_resume",
-                "parsed_job",
-                "matching_skills",
-                "missing_skills",
-                "experience_analysis",
-                "education_analysis",
-                "project_analysis",
-                "score_factors",
-                "improvement_suggestions",
-                "final_verdict",
+            for field, default in (
+                ("parsed_resume", {}),
+                ("parsed_job", {}),
+                ("matching_skills", []),
+                ("missing_skills", []),
+                ("experience_analysis", {}),
+                ("education_analysis", {}),
+                ("project_analysis", []),
+                ("score_factors", []),
+                ("improvement_suggestions", []),
+                ("final_verdict", ""),
             ):
-                setattr(analysis, field, result[field])
-            analysis.match_score = result["match_score"]
+                setattr(analysis, field, result.get(field, default))
+            analysis.match_score = result.get("match_score", result.get("score"))
             analysis.score_confidence = result.get("score_confidence")
             analysis.score_status = result.get("score_status", "evaluated")
             analysis.status = "completed"
@@ -422,9 +572,14 @@ class ResumeAnalysisDetailView(LoginRequiredMixin, DetailView):
     template_name = "applications/resume_analysis_detail.html"
     context_object_name = "analysis"
 
+    def get_template_names(self):
+        if self.object and self.object.analysis_type == "ats":
+            return ["applications/resume_ats_detail.html"]
+        return super().get_template_names()
+
     def get_queryset(self):
         return ResumeAnalysis.objects.filter(user=self.request.user).select_related(
-            "source_application"
+            "source_application", "source_job"
         )
 
     def get_context_data(self, **kwargs):

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<div class="resume-builder-shell rb-preview-page"><header class="rb-heading"><div><span class="rb-eyebrow">RESUME PREVIEW</span><h1>{{ resume.title }}</h1><p>{{ resume.target_role|default:"Professional resume" }} · {{ resume.get_template_display }}</p></div><div class="rb-preview-tools"><a class="rb-button rb-button-light" href="{% url 'resume_builder_edit' resume.pk %}">Edit resume</a><button class="rb-button" type="button" onclick="window.print()">Download PDF</button></div></header>
+  <article id="print-resume" class="rb-live-paper rb-print-paper rb-template-{{ resume.template }}">
+    {% with personal=resume.content.personal %}<div class="rb-paper-name">{{ personal.name|default:request.user.get_full_name|default:request.user.username }}</div>{% if personal.headline %}<h2 class="rb-print-headline">{{ personal.headline }}</h2>{% endif %}<div class="rb-paper-contact">{% if personal.email %}{{ personal.email }}{% endif %}{% if personal.phone %} · {{ personal.phone }}{% endif %}{% if personal.location %} · {{ personal.location }}{% endif %}{% if personal.linkedin %} · {{ personal.linkedin }}{% endif %}{% if personal.github %} · {{ personal.github }}{% endif %}{% if personal.portfolio %} · {{ personal.portfolio }}{% endif %}</div>{% endwith %}
+    <div class="rb-paper-body">
+      {% if resume.content.summary %}<h3>Professional Summary</h3><p>{{ resume.content.summary|linebreaksbr }}</p>{% endif %}
+      {% if resume.content.skills %}<h3>Skills</h3><p>{{ resume.content.skills|join:" · " }}</p>{% endif %}
+      {% if resume.content.experiences %}<h3>Experience</h3>{% for item in resume.content.experiences %}<div class="rb-print-entry"><b>{{ item.role }}</b><span class="rb-preview-sub">{{ item.company }}{% if item.location %} · {{ item.location }}{% endif %}<span class="rb-print-dates">{{ item.start_date }}{% if item.end_date %} – {{ item.end_date }}{% endif %}</span></span>{% if item.bullets %}<p>{{ item.bullets|linebreaksbr }}</p>{% endif %}</div>{% endfor %}{% endif %}
+      {% if resume.content.internships %}<h3>Internships</h3>{% for item in resume.content.internships %}<div class="rb-print-entry"><b>{{ item.role }}</b><span class="rb-preview-sub">{{ item.company }}{% if item.location %} · {{ item.location }}{% endif %}</span><p>{{ item.bullets|linebreaksbr }}</p></div>{% endfor %}{% endif %}
+      {% if resume.content.education %}<h3>Education</h3>{% for item in resume.content.education %}<div class="rb-print-entry"><b>{{ item.degree }}{% if item.field %}, {{ item.field }}{% endif %}</b><span class="rb-preview-sub">{{ item.institution }}{% if item.start_date or item.end_date %} · {{ item.start_date }}{% if item.end_date %} – {{ item.end_date }}{% endif %}{% endif %}</span>{% if item.details %}<p>{{ item.details }}</p>{% endif %}</div>{% endfor %}{% endif %}
+      {% if resume.content.projects %}<h3>Projects</h3>{% for item in resume.content.projects %}<div class="rb-print-entry"><b>{{ item.name }}</b><span class="rb-preview-sub">{{ item.technologies }}</span><p>{{ item.description }}</p></div>{% endfor %}{% endif %}
+      {% if resume.content.certifications %}<h3>Certifications</h3><p>{{ resume.content.certifications|join:" · " }}</p>{% endif %}{% if resume.content.achievements %}<h3>Achievements</h3><p>{{ resume.content.achievements|join:" · " }}</p>{% endif %}{% if resume.content.coursework %}<h3>Relevant Coursework</h3><p>{{ resume.content.coursework|join:" · " }}</p>{% endif %}{% if resume.content.languages %}<h3>Languages</h3><p>{{ resume.content.languages|join:" · " }}</p>{% endif %}
+    </div>
+  </article><p class="rb-print-note">Use “Save as PDF” in the print dialog. Text remains selectable.</p>
+</div>
+<link rel="stylesheet" href="{% static 'css/resume-builder.css' %}">
+{% endblock %}

@@ -11,24 +11,34 @@
         Career intelligence
       </div>
       <h1 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Resume Analysis</h1>
-      <p class="mt-2 max-w-2xl text-sm sm:text-base text-slate-500">
-        Analyze your resume against a job description and discover how well your skills match the role.
-      </p>
+      <p class="mt-2 max-w-2xl text-sm sm:text-base text-slate-500">Choose a general ATS structure check or compare your resume with a specific job.</p>
     </div>
     <div class="text-xs text-slate-400 max-w-xs sm:text-right">
       Your resume is processed only after you submit this form and is never sent to the browser as a public URL.
     </div>
   </div>
 
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4" role="group" aria-label="Analysis mode">
+    <button type="button" data-analysis-mode="ats" aria-pressed="false" class="analysis-mode-card text-left rounded-2xl border-2 border-slate-200 bg-white p-5 sm:p-6 hover:border-orange-400 transition">
+      <span class="inline-flex rounded-xl bg-orange-50 text-orange-700 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">No job description</span>
+      <h2 class="mt-3 text-lg font-bold text-slate-900">ATS Score</h2><p class="mt-1 text-sm text-slate-500">Check document readability, standard sections, contact details, and parsing-friendly structure.</p>
+    </button>
+    <button type="button" data-analysis-mode="job_match" aria-pressed="true" class="analysis-mode-card text-left rounded-2xl border-2 border-orange-500 bg-orange-50/40 p-5 sm:p-6 transition">
+      <span class="inline-flex rounded-xl bg-white text-slate-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">Job description required</span>
+      <h2 class="mt-3 text-lg font-bold text-slate-900">Job-Specific Analysis</h2><p class="mt-1 text-sm text-slate-500">Compare skills, experience, education, and projects with a specific role.</p>
+    </button>
+  </div>
+
   <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
     <section class="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-card overflow-hidden">
       <div class="px-6 sm:px-8 py-5 border-b border-slate-100">
-        <h2 class="text-lg font-bold text-slate-900">Start an analysis</h2>
-        <p class="mt-1 text-xs text-slate-500">Use your profile resume, upload a different PDF/DOCX, or reuse an application resume.</p>
+        <h2 class="text-lg font-bold text-slate-900">Choose a resume</h2>
+        <p class="mt-1 text-xs text-slate-500">Upload a PDF/DOCX or reuse a resume already stored in your account.</p>
       </div>
 
       <form method="post" action="{% url 'resume_analysis_submit' %}" enctype="multipart/form-data" id="resume-analysis-form" class="p-6 sm:p-8 space-y-6">
         {% csrf_token %}
+        <input type="hidden" name="analysis_type" id="analysis-type" value="{{ form.analysis_type.value|default:'job_match' }}">
 
         {% if form.non_field_errors %}
           <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm" role="alert">
@@ -52,7 +62,7 @@
         <div id="resume-panel-profile" class="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 space-y-2">
           {% if form.profile_resume_filename %}
             <p class="text-sm font-semibold text-slate-800 break-all">Profile resume: {{ form.profile_resume_filename }}</p>
-            <p class="text-xs text-slate-500">This file will be read privately without creating another copy. Paste a job description below to analyze it.</p>
+            <p class="text-xs text-slate-500">This file will be read privately without creating another copy.</p>
             <a href="{% url 'profile' %}" class="inline-flex text-xs font-semibold text-indigo-600 hover:text-indigo-700">Manage profile resume</a>
           {% else %}
             <p class="text-sm font-semibold text-slate-800">Your profile has no resume.</p>
@@ -96,14 +106,24 @@
           {% if form.existing_application.errors %}<p class="mt-2 text-xs font-medium text-rose-600">{{ form.existing_application.errors|striptags }}</p>{% endif %}
         </div>
 
-        <div>
+        <div id="job-description-panel">
           <div class="flex items-center justify-between gap-3 mb-2">
             <label for="{{ form.job_description.id_for_label }}" class="block text-xs font-semibold uppercase tracking-wider text-slate-700">Job description <span class="text-rose-500">*</span></label>
             <span id="job-description-count" class="text-[11px] text-slate-400">0 / 20,000</span>
           </div>
-          <textarea id="{{ form.job_description.id_for_label }}" name="{{ form.job_description.html_name }}" rows="11" maxlength="20000" required class="w-full px-3.5 py-3 text-sm bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition resize-y" placeholder="Paste the complete job description here, including skills, experience, education, and responsibilities.">{{ form.job_description.value|default_if_none:'' }}</textarea>
+          <textarea id="{{ form.job_description.id_for_label }}" name="{{ form.job_description.html_name }}" rows="11" maxlength="20000" class="w-full px-3.5 py-3 text-sm bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition resize-y" placeholder="Paste the complete job description here, including skills, experience, education, and responsibilities.">{{ form.job_description.value|default_if_none:'' }}</textarea>
           <p class="mt-2 text-xs text-slate-400">The analysis uses only the evidence present in this description and your resume.</p>
           {% if form.job_description.errors %}<p class="mt-2 text-xs font-medium text-rose-600">{{ form.job_description.errors|striptags }}</p>{% endif %}
+        </div>
+
+        <div id="saved-job-panel" class="hidden">
+          <label for="{{ form.job_posting.id_for_label }}" class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2">Or choose one of your saved jobs</label>
+          <select id="{{ form.job_posting.id_for_label }}" name="{{ form.job_posting.html_name }}" class="w-full px-3.5 py-3 text-sm bg-slate-50/70 border border-slate-200 rounded-xl text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 transition">
+            <option value="">Use the pasted job description</option>
+            {% for job in form.job_posting.field.queryset %}<option value="{{ job.pk }}" {% if form.job_posting.value|stringformat:'s' == job.pk|stringformat:'s' %}selected{% endif %}>{{ job.title }} — {{ job.company_name }}</option>{% endfor %}
+          </select>
+          <p class="mt-1 text-xs text-slate-400">Only saved listings with a usable description are available.</p>
+          {% if form.job_posting.errors %}<p class="mt-2 text-xs font-medium text-rose-600">{{ form.job_posting.errors|striptags }}</p>{% endif %}
         </div>
 
         <div id="analysis-loading" class="hidden items-center gap-3 rounded-xl bg-indigo-50 border border-indigo-100 px-4 py-3 text-sm text-indigo-800" role="status" aria-live="polite">
@@ -112,7 +132,7 @@
         </div>
         <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100">
           <p class="text-[11px] text-slate-400 mb-0">Estimated score only — it is not a guarantee of hiring success.</p>
-          <button id="analyze-resume-button" type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white text-sm font-semibold shadow-md shadow-indigo-500/20 transition cursor-pointer">
+          <button id="analyze-resume-button" type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold shadow-md shadow-orange-500/20 transition cursor-pointer">
             <span>Analyze Resume</span>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>
           </button>
@@ -124,10 +144,10 @@
       <div class="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center mb-5">
         <svg class="w-5 h-5 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9.5 14.5 7 17m7.5-5.5L17 9m-5-6v3m7.07-.07-2.12 2.12M21 12h-3M5 12H2m4.05-5.05L3.93 4.83M12 21v-3" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/></svg>
       </div>
-      <h2 class="text-lg font-bold">What you’ll receive</h2>
+      <h2 class="text-lg font-bold">Clear, separate results</h2>
       <ul class="mt-4 space-y-3 text-sm text-indigo-100/85">
-        <li class="flex gap-2"><span class="text-emerald-300">✓</span><span>A transparent skill-based match score.</span></li>
-        <li class="flex gap-2"><span class="text-emerald-300">✓</span><span>Skills that match and important skills not evidenced in the resume.</span></li>
+        <li class="flex gap-2"><span class="text-emerald-300">✓</span><span>A general ATS structure score without job keywords.</span></li>
+        <li class="flex gap-2"><span class="text-emerald-300">✓</span><span>A separate job match score when you provide a job description.</span></li>
         <li class="flex gap-2"><span class="text-emerald-300">✓</span><span>Evidence-aware experience, education, and project notes.</span></li>
         <li class="flex gap-2"><span class="text-emerald-300">✓</span><span>Practical suggestions without inventing qualifications.</span></li>
       </ul>
@@ -148,11 +168,11 @@
       {% for analysis in analyses %}
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 sm:px-6 py-4 {% if not forloop.last %}border-b border-slate-100{% endif %}">
           <div class="min-w-0">
-            <a href="{% url 'resume_analysis_detail' analysis.pk %}" class="font-semibold text-slate-900 hover:text-indigo-600 no-underline transition">{% if analysis.source_profile_id %}Profile resume analysis{% elif analysis.source_application and analysis.source_application.user_id == request.user.pk %}{{ analysis.source_application.company }} — {{ analysis.source_application.role }}{% elif analysis.resume %}Uploaded resume analysis{% else %}Resume analysis{% endif %}</a>
+            <a href="{% url 'resume_analysis_detail' analysis.pk %}" class="font-semibold text-slate-900 hover:text-orange-600 no-underline transition">{{ analysis.get_analysis_type_display }}{% if analysis.source_profile_id %} · Profile resume{% elif analysis.source_application and analysis.source_application.user_id == request.user.pk %} · {{ analysis.source_application.company }} — {{ analysis.source_application.role }}{% elif analysis.resume %} · Uploaded resume{% endif %}</a>
             <p class="mt-1 text-xs text-slate-400 truncate">{{ analysis.created_at|date:"d M Y, h:i A" }} · {% if analysis.status == 'completed' %}Completed{% elif analysis.status == 'failed' %}Needs attention{% else %}Processing{% endif %}</p>
           </div>
           <div class="flex items-center gap-3 shrink-0">
-            {% if analysis.status == "completed" %}{% if analysis.match_score != None %}<span class="text-lg font-extrabold text-indigo-600">{{ analysis.match_score|floatformat:2 }}%</span>{% else %}<span class="text-xs font-semibold text-slate-500">Insufficient information</span>{% endif %}{% elif analysis.status == "failed" %}<span class="text-xs font-semibold text-rose-600">Analysis failed</span>{% else %}<span class="text-xs font-semibold text-amber-600">Processing</span>{% endif %}
+            {% if analysis.status == "completed" %}{% if analysis.match_score != None %}<span class="text-lg font-extrabold text-orange-600">{{ analysis.match_score|floatformat:2 }}<small class="ml-1 text-[10px]">{% if analysis.analysis_type == 'ats' %}ATS{% else %}MATCH{% endif %}</small></span>{% else %}<span class="text-xs font-semibold text-slate-500">Insufficient information</span>{% endif %}{% elif analysis.status == "failed" %}<span class="text-xs font-semibold text-rose-600">Analysis failed</span>{% else %}<span class="text-xs font-semibold text-amber-600">Processing</span>{% endif %}
             <a href="{% url 'resume_analysis_detail' analysis.pk %}" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 no-underline transition">View</a>
           </div>
         </div>
@@ -182,6 +202,30 @@
     const descriptionCount = document.getElementById("job-description-count");
     const submitButton = document.getElementById("analyze-resume-button");
     const loading = document.getElementById("analysis-loading");
+    const modeInput = document.getElementById("analysis-type");
+    const descriptionPanel = document.getElementById("job-description-panel");
+    const savedJobPanel = document.getElementById("saved-job-panel");
+    const savedJob = document.getElementById("{{ form.job_posting.id_for_label }}");
+    const modeCards = document.querySelectorAll("[data-analysis-mode]");
+
+    function updateMode(mode) {
+      modeInput.value = mode;
+      modeCards.forEach(card => {
+        const active = card.dataset.analysisMode === mode;
+        card.setAttribute("aria-pressed", active ? "true" : "false");
+        card.classList.toggle("border-orange-500", active);
+        card.classList.toggle("bg-orange-50/40", active);
+        card.classList.toggle("border-slate-200", !active);
+      });
+      const jobMode = mode === "job_match";
+      descriptionPanel.hidden = !jobMode;
+      savedJobPanel.classList.toggle("hidden", !jobMode);
+      description.required = jobMode && !(savedJob && savedJob.value);
+      if (description) description.disabled = !jobMode;
+      if (savedJob) savedJob.disabled = !jobMode;
+      submitButton.querySelector("span").textContent = jobMode ? "Analyze Against Job" : "Check ATS Score";
+      updateSubmitState();
+    }
 
     function updateSource() {
       let selected = form.querySelector('input[name="resume_source"]:checked');
@@ -202,6 +246,19 @@
         existingSelect.disabled = selected.value !== "application";
         existingSelect.required = selected.value === "application";
       }
+      updateSubmitState();
+    }
+
+    function updateSubmitState() {
+      if (!submitButton) return;
+      const source = form.querySelector('input[name="resume_source"]:checked')?.value;
+      const hasResume = source === "profile" ? {{ form.profile_resume_filename|yesno:"true,false" }}
+        : source === "upload" ? Boolean(fileInput && fileInput.files.length)
+        : source === "application" ? Boolean(existingSelect && existingSelect.value) : false;
+      const descriptionReady = modeInput.value === "ats" || Boolean((description && description.value.trim().length >= 20) || (savedJob && savedJob.value));
+      submitButton.disabled = !hasResume || !descriptionReady;
+      submitButton.classList.toggle("opacity-50", submitButton.disabled);
+      submitButton.classList.toggle("cursor-not-allowed", submitButton.disabled);
     }
 
     function updateDescriptionCount() {
@@ -225,17 +282,22 @@
     if (fileInput) fileInput.addEventListener("change", function () {
       if (fileInput.files.length && existingSelect) existingSelect.value = "";
       updateFileDisplay();
+      updateSubmitState();
     });
     if (existingSelect) existingSelect.addEventListener("change", function () {
       if (existingSelect.value && fileInput) fileInput.value = "";
       updateFileDisplay();
+      updateSubmitState();
     });
     if (removeButton) removeButton.addEventListener("click", function () {
       if (fileInput) fileInput.value = "";
       if (existingSelect) existingSelect.value = "";
       updateFileDisplay();
+      updateSubmitState();
     });
-    if (description) description.addEventListener("input", updateDescriptionCount);
+    if (description) description.addEventListener("input", function () { updateDescriptionCount(); updateSubmitState(); });
+    if (savedJob) savedJob.addEventListener("change", function () { description.required = modeInput.value === "job_match" && !savedJob.value; updateSubmitState(); });
+    modeCards.forEach(card => card.addEventListener("click", () => updateMode(card.dataset.analysisMode)));
     if (form) form.addEventListener("submit", function () {
       if (submitButton) {
         submitButton.disabled = true;
@@ -248,6 +310,7 @@
     updateDescriptionCount();
     updateFileDisplay();
     updateSource();
+    updateMode(modeInput.value || "job_match");
   });
 </script>
 {% endblock %}

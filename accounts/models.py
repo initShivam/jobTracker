@@ -49,6 +49,10 @@ class Profile(models.Model):
         blank=True
     )
 
+    headline = models.CharField(max_length=200, blank=True)
+
+    other_links = models.JSONField(default=list, blank=True)
+
     bio = models.TextField(
         blank=True
     )

@@ -3,9 +3,44 @@ from django.core.exceptions import SuspiciousFileOperation
 from django.db import models
 import os
 
-from .models import JobApplication, JobPreference, ResumeAnalysis
+from .models import JobApplication, JobPosting, JobPreference, Resume, ResumeAnalysis
 from .validators import validate_resume_upload
 
+
+class StructuredResumeForm(forms.ModelForm):
+    """Resume metadata form; end users edit structured fields in the guided wizard."""
+
+    class Meta:
+        model = Resume
+        fields = ["title", "target_role", "template", "status"]
+        widgets = {
+            "title": forms.TextInput(attrs={"class": "form-control"}),
+            "target_role": forms.TextInput(attrs={"class": "form-control"}),
+            "template": forms.Select(attrs={"class": "form-select"}),
+            "status": forms.Select(attrs={"class": "form-select"}),
+        }
+
+
+class ResumeImportForm(forms.Form):
+    SOURCE_CHOICES = [("profile", "Use my profile resume"), ("upload", "Upload a PDF or DOCX")]
+    source = forms.ChoiceField(choices=SOURCE_CHOICES, initial="profile")
+    resume_file = forms.FileField(required=False, validators=[validate_resume_upload])
+
+    def __init__(self, *args, user=None, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        cleaned = super().clean()
+        source = cleaned.get("source")
+        uploaded = cleaned.get("resume_file")
+        if source == "upload" and not uploaded:
+            self.add_error("resume_file", "Choose a PDF or DOCX resume to import.")
+        if source == "profile" and not getattr(getattr(self.user, "profile", None), "resume", None):
+            self.add_error("source", "Your profile does not have a saved resume yet.")
+        if source == "profile" and uploaded:
+            self.add_error("resume_file", "Choose one resume source at a time.")
+        return cleaned
 
 class JobApplicationForm(forms.ModelForm):
 
@@ -91,7 +126,9 @@ class JobApplicationForm(forms.ModelForm):
 
 
 class ResumeAnalysisForm(forms.ModelForm):
-    """Form for selecting a private resume source and job description."""
+    """Form for ATS-only or job-specific analysis of an owned resume source."""
+
+    analysis_type = forms.ChoiceField(choices=ResumeAnalysis.ANALYSIS_TYPE_CHOICES, required=False, initial="job_match")
 
     resume_source = forms.ChoiceField(
         choices=[
@@ -104,8 +141,7 @@ class ResumeAnalysisForm(forms.ModelForm):
         widget=forms.RadioSelect,
     )
     job_description = forms.CharField(
-        required=True,
-        max_length=20000,
+        required=False,
         widget=forms.Textarea(
             attrs={
                 "rows": 10,
@@ -116,7 +152,6 @@ class ResumeAnalysisForm(forms.ModelForm):
                 ),
             }
         ),
-        error_messages={"required": "Paste a job description before analyzing."},
     )
     resume_file = forms.FileField(
         required=False,
@@ -129,10 +164,11 @@ class ResumeAnalysisForm(forms.ModelForm):
         label="Reuse an existing resume",
         empty_label="Choose an existing uploaded resume",
     )
+    job_posting = forms.ModelChoiceField(queryset=JobPosting.objects.none(), required=False, label="Use a saved job listing", empty_label="Choose a saved job (optional)")
 
     class Meta:
         model = ResumeAnalysis
-        fields = ["job_description"]
+        fields = ["analysis_type", "job_description"]
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -147,28 +183,23 @@ class ResumeAnalysisForm(forms.ModelForm):
                 )
                 .order_by("-applied_date")
             )
+            self.fields["job_posting"].queryset = JobPosting.objects.filter(
+                saved_by__user=user, is_active=True
+            ).exclude(description="").distinct().order_by("title", "company_name")
         self.profile_resume_filename = (
             self.profile.resume_filename if self.profile else ""
         )
         self.initial.setdefault(
             "resume_source", "profile" if self.profile_resume_filename else "upload"
         )
+        if not self.is_bound:
+            self.initial.setdefault("analysis_type", "job_match")
         for field in self.fields.values():
             field.widget.attrs.setdefault("class", "form-control")
         self.fields["job_description"].widget.attrs["class"] = "form-control"
 
     def clean_job_description(self):
-        description = " ".join(self.cleaned_data["job_description"].split())
-        if not description:
-            raise forms.ValidationError("Paste a job description before analyzing.")
-        if len(description) < 20:
-            raise forms.ValidationError(
-                "The job description is too short to analyze reliably."
-            )
-        if len(description) > 20000:
-            raise forms.ValidationError(
-                "The job description cannot exceed 20,000 characters."
-            )
+        description = " ".join((self.cleaned_data.get("job_description") or "").split())
         return description
 
     def clean_resume_file(self):
@@ -176,6 +207,28 @@ class ResumeAnalysisForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        analysis_type = cleaned_data.get("analysis_type") or "job_match"
+        cleaned_data["analysis_type"] = analysis_type
+        job_posting = cleaned_data.get("job_posting")
+        description = cleaned_data.get("job_description", "")
+        if analysis_type == "ats":
+            # ATS scoring is intentionally blind to job requirements.
+            cleaned_data["job_description"] = ""
+            cleaned_data["job_posting"] = None
+        elif analysis_type == "job_match":
+            if job_posting:
+                description = " ".join((job_posting.description or "").split())
+                if len(description) < 20:
+                    self.add_error("job_posting", "This saved job does not have a usable description. Paste one below.")
+                else:
+                    cleaned_data["job_description"] = description[:20000]
+            if len(description) < 20:
+                message = "Paste a job description before analyzing." if not description else "The job description is too short to analyze reliably."
+                self.add_error("job_description", message)
+            elif len(description) > 20000:
+                self.add_error("job_description", "The job description cannot exceed 20,000 characters.")
+        if analysis_type == "job_match" and job_posting and description:
+            cleaned_data["job_description"] = description[:20000]
         uploaded = cleaned_data.get("resume_file")
         existing = cleaned_data.get("existing_application")
         if "resume_source" in self.errors:

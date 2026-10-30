@@ -237,6 +237,13 @@
             </a>
 
             <!-- 3. Resume Analysis -->
+            <a href="{% url 'resume_builder' %}"
+               class="sidebar-nav-item group {% if 'resume_builder' in request.resolver_match.url_name %}bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25{% else %}text-slate-600 hover:text-blue-700 hover:bg-blue-50/70{% endif %}">
+              <svg class="sidebar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16h16V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+              <span class="truncate">Resume Builder</span>
+            </a>
+
+            <!-- 4. Resume Analysis -->
             <a href="{% url 'resume_analysis' %}"
                class="sidebar-nav-item group {% if request.resolver_match.url_name == 'resume_analysis' or request.resolver_match.url_name == 'resume_analysis_submit' or request.resolver_match.url_name == 'resume_analysis_detail' or request.resolver_match.url_name == 'resume_analysis_delete' %}bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-500/25{% else %}text-slate-600 hover:text-blue-700 hover:bg-blue-50/70{% endif %}">
               <svg class="sidebar-icon {% if request.resolver_match.url_name == 'resume_analysis' or request.resolver_match.url_name == 'resume_analysis_submit' or request.resolver_match.url_name == 'resume_analysis_detail' or request.resolver_match.url_name == 'resume_analysis_delete' %}text-white{% else %}text-slate-400 group-hover:text-blue-600{% endif %}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

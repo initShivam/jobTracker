@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Review Resume Details{% endblock %}
+{% block content %}
+<main class="profile-resume-review max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 text-slate-800">
+  <a href="{% url 'profile' %}" class="text-xs font-semibold text-orange-600 no-underline">← Back to My Profile</a>
+  <header class="mt-4 mb-6"><p class="text-[11px] font-bold uppercase tracking-[.16em] text-orange-600">Resume import · review required</p><h1 class="mt-1 text-3xl font-extrabold text-slate-900">Review profile suggestions</h1><p class="mt-2 max-w-3xl text-sm leading-relaxed text-slate-500">We extracted these values from your saved resume. Nothing has been changed yet. Edit suggestions if needed, then check only the fields you want to apply.</p></header>
+  <div class="mb-5 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-xs text-orange-900">Phone numbers, locations, and professional links need your review. Existing profile values are shown for comparison and are never replaced unless you explicitly approve a suggestion.</div>
+  <form method="post" action="{% url 'profile_resume_import_confirm' %}" class="space-y-4">
+    {% csrf_token %}
+    {% for row in review_rows %}
+      <article class="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-[.8fr_1.2fr] sm:p-5">
+        <div><div class="flex flex-wrap items-center gap-2"><h2 class="m-0 text-sm font-bold text-slate-900">{{ row.label }}</h2>{% if row.sensitive %}<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-800">Review carefully</span>{% endif %}</div><p class="mb-1 mt-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Current profile value</p><p class="m-0 break-words whitespace-pre-line text-xs text-slate-600">{{ row.current|default:"No value saved" }}</p><label class="mt-4 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-orange-700"><input type="checkbox" name="{{ row.accept_name }}" value="1" {% if row.accepted %}checked{% endif %} class="rounded border-slate-300 text-orange-500 focus:ring-orange-400">Accept this field</label></div>
+        <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400" for="{{ row.field.id_for_label }}">Extracted value · edit before accepting</label>{{ row.field }}{% if row.field.errors %}<p class="mt-1 text-xs text-rose-600" role="alert">{{ row.field.errors|striptags }}</p>{% endif %}</div>
+      </article>
+    {% empty %}<p class="rounded-xl bg-white p-5 text-sm text-slate-600">No supported values were found. Return to your profile and edit it manually.</p>{% endfor %}
+    <div class="sticky bottom-0 flex flex-col-reverse justify-between gap-3 border-t border-slate-200 bg-slate-50/95 py-4 sm:flex-row sm:items-center"><a href="{% url 'profile' %}" class="text-center text-sm font-semibold text-slate-600 no-underline">Cancel</a><button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600">Apply approved suggestions</button></div>
+  </form>
+</main>
+<style>.profile-resume-review input:not([type=checkbox]),.profile-resume-review textarea{width:100%;margin-top:.35rem;border:1px solid #cbd5e1;border-radius:.65rem;background:white;padding:.65rem .75rem;font-size:.8rem}.profile-resume-review input:focus,.profile-resume-review textarea:focus{outline:2px solid #fed7aa;border-color:#f97316}</style>
+{% endblock %}

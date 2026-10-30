@@ -51,6 +51,11 @@
     </div>
   </div>
 
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-orange-50/60 p-4">
+    <div><h2 class="m-0 text-sm font-bold text-slate-900">Profile details from your resume</h2><p class="m-0 mt-1 text-xs text-slate-600">Review each suggestion before deciding which profile fields to update.</p></div>
+    {% if current_resume_filename %}<form method="post" action="{% url 'profile_resume_import' %}" class="m-0" onsubmit="const button=this.querySelector('button');button.disabled=true;button.textContent='Reading resume…';">{% csrf_token %}<button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600">Import from Resume</button></form>{% else %}<a href="#resume" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-orange-600">Upload a resume first</a>{% endif %}
+  </div>
+
   <!-- KPI Metrics Bar (6 Cards matching Dashboard & Reference) -->
   <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
     <!-- 1. Total Applications -->
@@ -325,6 +330,12 @@
               {% endif %}
             </div>
 
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.headline.id_for_label }}">Professional Headline / Current Role</label>
+              <input class="form-control-styled w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition" id="{{ form.headline.id_for_label }}" name="{{ form.headline.html_name }}" value="{{ form.headline.value|default_if_none:'' }}" placeholder="e.g. Senior Data Analyst" />
+              {% if form.headline.errors %}<p class="text-rose-500 text-xs mt-1 mb-0">{{ form.headline.errors.0 }}</p>{% endif %}
+            </div>
+
             <!-- Date of Birth -->
             <div class="flex flex-col gap-1.5">
               <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.date_of_birth.id_for_label }}">
@@ -432,6 +443,13 @@
                 <p class="text-rose-500 text-xs mt-1 mb-0">{{ form.portfolio.errors.0 }}</p>
               {% endif %}
             </div>
+
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.other_links.id_for_label }}">Other Professional Profiles</label>
+              <textarea class="form-control-styled w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition resize-y" id="{{ form.other_links.id_for_label }}" name="{{ form.other_links.html_name }}" rows="3" placeholder="One http or https URL per line">{{ form.other_links.value|default_if_none:'' }}</textarea>
+              <p class="text-xs text-slate-400 m-0">Add up to 10 professional URLs, one per line.</p>
+              {% if form.other_links.errors %}<p class="text-rose-500 text-xs mt-1 mb-0">{{ form.other_links.errors.0 }}</p>{% endif %}
+            </div>
           </div>
         </div>
 
@@ -456,7 +474,7 @@
             {% else %}
               <p class="text-sm text-slate-500 mb-2">No resume uploaded yet.</p>
             {% endif %}
-            <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.resume.id_for_label }}">
+            <label id="resume" class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="{{ form.resume.id_for_label }}">
               {% if current_resume_filename %}Replace resume{% else %}Upload resume (optional){% endif %}
             </label>
             <input class="form-control-styled w-full p-3.5 bg-slate-50/70 border border-slate-200 rounded-xl text-slate-900 text-sm transition"
