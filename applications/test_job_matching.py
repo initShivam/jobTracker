@@ -1143,32 +1143,36 @@ class JobMatchingFlowTest(TestCase):
         self.assertEqual(page.json()["count"], 1)
 
         preference_url = reverse("job_preferences")
-        response = self.client.post(
-            preference_url,
-            {
-                "target_roles": "Python Developer, Data Analyst",
-                "locations": "Bengaluru",
-                "countries": "in",
-                "remote_scope": "india",
-                "work_mode": "remote",
-                "experience_level": "entry",
-                "employment_types": "Full-time",
-                "salary_currency": "INR",
-                "excluded_terms": "night shift",
-            },
-        )
+        with patch("applications.tasks.rebuild_user_recommendations.delay") as queued:
+            response = self.client.post(
+                preference_url,
+                {
+                    "target_roles": "Python Developer, Data Analyst",
+                    "locations": "Bengaluru",
+                    "countries": "in",
+                    "remote_scope": "india",
+                    "work_mode": "remote",
+                    "experience_level": "entry",
+                    "employment_types": "Full-time",
+                    "salary_currency": "INR",
+                    "excluded_terms": "night shift",
+                },
+            )
         self.assertEqual(response.status_code, 302)
+        queued.assert_called_once_with(self.user.pk)
         preference = JobPreference.objects.get(user=self.user)
         self.assertEqual(preference.target_roles, ["Python Developer", "Data Analyst"])
         self.assertEqual(preference.excluded_terms, ["night shift"])
 
         api_preferences = reverse("api_job_preferences")
-        response = self.client.patch(
-            api_preferences,
-            data=json.dumps({"target_roles": ["ML Engineer"], "remote_scope": "worldwide_remote"}),
-            content_type="application/json",
-        )
+        with patch("applications.tasks.rebuild_user_recommendations.delay") as queued:
+            response = self.client.patch(
+                api_preferences,
+                data=json.dumps({"target_roles": ["ML Engineer"], "remote_scope": "worldwide_remote"}),
+                content_type="application/json",
+            )
         self.assertEqual(response.status_code, 200)
+        queued.assert_called_once_with(self.user.pk)
         self.assertEqual(JobPreference.objects.get(user=self.user).target_roles, ["ML Engineer"])
 
         self.client.force_login(self.other)

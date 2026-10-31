@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -23,6 +24,23 @@ from .models import (
     JobRecommendation,
     SavedJob,
 )
+
+
+logger = logging.getLogger(__name__)
+
+
+def _queue_user_recommendation_refresh(user):
+    """Queue a non-blocking refresh without failing a successful preference save."""
+
+    from .tasks import rebuild_user_recommendations
+
+    try:
+        rebuild_user_recommendations.delay(user.pk)
+    except Exception:
+        logger.exception(
+            "recommendation refresh could not be queued after preference update",
+            extra={"user_id": user.pk},
+        )
 from .services.job_discovery.base import JobProviderError
 from .services.job_discovery.profile_evidence import (
     CandidateEvidenceError,
@@ -161,6 +179,7 @@ class JobPreferenceView(LoginRequiredMixin, FormView):
         preference = form.save(commit=False)
         preference.user = self.request.user
         preference.save()
+        _queue_user_recommendation_refresh(self.request.user)
         messages.success(self.request, "Job matching preferences saved.")
         return super().form_valid(form)
 
@@ -443,6 +462,7 @@ class ApiJobPreferenceView(LoginRequiredMixin, View):
         if not form.is_valid():
             return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
         preference = form.save()
+        _queue_user_recommendation_refresh(request.user)
         return JsonResponse({"saved": True, "remote_scope": preference.remote_scope})
 
 

@@ -1,4 +1,5 @@
 import datetime
+import json
 from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -7,7 +8,8 @@ from celery.exceptions import Retry
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from applications.models import (
@@ -15,6 +17,7 @@ from applications.models import (
     JobPosting,
     JobPostingSource,
     JobProviderSync,
+    JobRecommendation,
 )
 from applications.services.job_discovery.base import (
     JobProviderTemporaryError,
@@ -35,8 +38,10 @@ from applications.services.job_discovery.sync import (
 from applications.tasks import (
     expire_stale_job_postings,
     rebuild_all_recommendations,
+    rebuild_user_recommendations,
     scheduled_job_sync,
 )
+from applications.services.resume_ai import ResumeData
 from job_tracker.celery import app as celery_app
 from job_tracker.settings import _job_discovery_beat_schedule
 
@@ -75,6 +80,7 @@ class AutomaticJobDiscoveryTest(TestCase):
                 "applications.tasks.scheduled_job_sync",
                 "applications.tasks.rebuild_all_recommendations",
                 "applications.tasks.expire_stale_job_postings",
+                "applications.tasks.rebuild_user_recommendations",
             }.issubset(registered)
         )
 
@@ -84,6 +90,21 @@ class AutomaticJobDiscoveryTest(TestCase):
         self.assertIsNone(acquire_job_discovery_lock())
         release_job_discovery_lock(first)
         self.assertIsNotNone(acquire_job_discovery_lock())
+
+    @patch("applications.tasks.rebuild_recommendations", return_value=3)
+    @patch("applications.tasks.get_candidate_snapshot", return_value=object())
+    def test_user_recommendation_task_rebuilds_only_the_requested_user(
+        self, _snapshot, rebuild
+    ):
+        user = User.objects.create_user(username="targeted-recommendation-user")
+
+        result = rebuild_user_recommendations.run(user.pk)
+
+        self.assertEqual(
+            result,
+            {"status": "completed", "user_id": user.pk, "recommendations": 3},
+        )
+        rebuild.assert_called_once_with(user)
 
     def test_beat_schedule_obeys_enable_flag_and_interval(self):
         self.assertEqual(_job_discovery_beat_schedule(False, 2), {})
@@ -525,6 +546,118 @@ class AutomaticJobDiscoveryTest(TestCase):
         self.assertEqual(result.expired, 1)
         posting.refresh_from_db()
         self.assertFalse(posting.is_active)
+
+    @override_settings(JOB_DISCOVERY_STALE_AFTER_HOURS=72)
+    def test_stale_expiration_uses_a_strict_72_hour_cutoff(self):
+        now = timezone.now()
+        def distinct_record(source_id):
+            record = _record(source_id=source_id)
+            return JobRecord(**{**record.__dict__, "company_name": source_id})
+
+        stale, _ = upsert_job_record(distinct_record("older-than-cutoff"))
+        boundary, _ = upsert_job_record(distinct_record("at-cutoff"))
+        fresh, _ = upsert_job_record(distinct_record("within-cutoff"))
+        cutoff = now - datetime.timedelta(hours=72)
+        stale_time = cutoff - datetime.timedelta(seconds=1)
+        fresh_time = cutoff + datetime.timedelta(seconds=1)
+        for posting, observed_at in (
+            (stale, stale_time),
+            (boundary, cutoff),
+            (fresh, fresh_time),
+        ):
+            JobPosting.objects.filter(pk=posting.pk).update(last_seen_at=observed_at)
+            JobPostingSource.objects.filter(posting=posting).update(last_seen_at=observed_at)
+        JobProviderSync.objects.create(
+            provider_name="Automated provider",
+            status="succeeded",
+            started_at=now,
+            completed_at=now,
+        )
+
+        result = expire_stale_job_postings.apply().get()
+
+        self.assertEqual(result["expired"], 1)
+        stale.refresh_from_db()
+        boundary.refresh_from_db()
+        fresh.refresh_from_db()
+        self.assertFalse(stale.is_active)
+        self.assertTrue(boundary.is_active)
+        self.assertTrue(fresh.is_active)
+
+    @override_settings(
+        JOB_DISCOVERY_PROVIDERS="greenhouse",
+        JOB_DISCOVERY_SYNC_COUNTRIES=("in",),
+        JOB_DISCOVERY_SYNC_ROLES=(),
+        JOB_DISCOVERY_STALE_AFTER_HOURS=72,
+        CELERY_TASK_ALWAYS_EAGER=True,
+    )
+    @patch("applications.services.job_discovery.sync.get_candidate_resume_data")
+    @patch("applications.services.job_discovery.sync.get_configured_adapters")
+    def test_regression_ingestion_dedup_match_refresh_api_and_job_matches(
+        self, get_adapters, get_resume
+    ):
+        user = User.objects.create_user(username="pipeline-regression-user")
+        record = JobRecord(
+            source_name="Greenhouse",
+            source_job_id="example:python-engineer-1",
+            title="Python Engineer",
+            company_name="Example Employer",
+            description="Required skills: Python and Django. Build Python services.",
+            original_url="https://careers.example-employer.com/jobs/python-engineer-1",
+            location="Bengaluru, India",
+            country="in",
+            work_mode="remote",
+            posted_at=timezone.now(),
+        )
+        adapter = Mock()
+        adapter.source_name = "Greenhouse"
+        adapter.is_demo = False
+        adapter.search.return_value = ProviderPage(jobs=(record,))
+        get_adapters.return_value = ([adapter], [])
+        get_resume.return_value = ResumeData(skills=["Python", "Django"])
+
+        first_sync = sync_global_postings()
+        posting = JobPosting.objects.get(source_name="Greenhouse", source_job_id=record.source_job_id)
+        second_sync = sync_global_postings()
+
+        self.assertEqual((first_sync.created, second_sync.created), (1, 0))
+        self.assertEqual(JobPosting.objects.filter(source_name="Greenhouse").count(), 1)
+        self.assertEqual(
+            JobPostingSource.objects.filter(
+                posting=posting,
+                source_name="Greenhouse",
+                source_job_id=record.source_job_id,
+            ).count(),
+            1,
+        )
+
+        client = Client(HTTP_HOST="testserver")
+        client.force_login(user)
+        with patch("applications.tasks.get_candidate_snapshot", return_value=object()):
+            preference_response = client.patch(
+                reverse("api_job_preferences"),
+                data=json.dumps({"target_roles": ["Python Engineer"]}),
+                content_type="application/json",
+            )
+        self.assertEqual(preference_response.status_code, 200)
+        recommendation = JobRecommendation.objects.get(user=user, posting=posting)
+        self.assertIsNotNone(recommendation.score)
+        self.assertIn("Python", recommendation.matched_skills)
+
+        api_response = client.get(reverse("api_recommended_jobs"), {"page_size": 50})
+        self.assertEqual(api_response.status_code, 200)
+        item = next(
+            item for item in api_response.json()["results"] if item["id"] == posting.pk
+        )
+        self.assertEqual(item["source"], "Greenhouse")
+        self.assertEqual(item["original_url"], record.original_url)
+        self.assertEqual(item["recommendation"]["score"], float(recommendation.score))
+
+        page = client.get(reverse("job_matches"), {"query": "Python Engineer"})
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Python Engineer")
+        self.assertContains(page, "Example Employer")
+        self.assertContains(page, f'href="{record.original_url}"')
 
     @override_settings(JOB_DISCOVERY_ENABLED=True, JOB_RECOMMENDATIONS_ENABLED=True)
     @patch("applications.tasks.rebuild_all_recommendations.delay")

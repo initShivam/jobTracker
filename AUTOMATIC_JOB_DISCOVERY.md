@@ -113,6 +113,25 @@ The Beat schedule is created only when `JOB_DISCOVERY_ENABLED=True`. The
 default interval is 24 hours and is controlled by
 `JOB_DISCOVERY_SCHEDULE_HOURS`.
 
+## Listing freshness and closure
+
+`last_seen_at` records the most recent successful observation of the listing
+from any retained source. A provider listing is deactivated only after a
+complete successful global sync confirms that its source has not been seen
+for `JOB_DISCOVERY_STALE_AFTER_HOURS` (72 hours by default), and no other
+source attribution for the same posting is fresh. A provider-supplied
+`expires_at` is also honored. The cutoff is strict: a record exactly on the
+cutoff remains active until a later successful sync.
+
+With the default 24-hour Beat interval and successful runs, a missing listing
+can remain active for roughly 72–96 hours after its last observation, plus
+provider/task runtime. A failed or partial run does not close jobs. If
+successful synchronization stops, or only the provider-scoped manual command
+is used, the database `is_active` flag can remain true indefinitely; clients
+must read `last_seen_at` and must not interpret `is_active` as independent
+employer verification. The API explicitly returns
+`employer_status_verified=false`.
+
 ## Manual commands
 
 Run one global synchronization without waiting for Beat:

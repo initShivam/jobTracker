@@ -73,6 +73,60 @@ def _rebuild_user(user_id: int) -> tuple[str, int]:
 
 @shared_task(
     bind=True,
+    name="applications.tasks.rebuild_user_recommendations",
+    acks_late=True,
+    max_retries=3,
+    soft_time_limit=getattr(settings, "CELERY_TASK_SOFT_TIME_LIMIT", 1500),
+    time_limit=getattr(settings, "CELERY_TASK_TIME_LIMIT", 1800),
+)
+def rebuild_user_recommendations(self, user_id: int):
+    """Refresh one user's recommendations after matching preferences change."""
+
+    if not getattr(settings, "JOB_RECOMMENDATIONS_ENABLED", True):
+        return {"status": "disabled", "user_id": user_id, "recommendations": 0}
+
+    lock_key = f"job-discovery:recommendation-lock:{user_id}"
+    lock_timeout = max(
+        int(getattr(settings, "CELERY_TASK_TIME_LIMIT", 1800)) + 300,
+        600,
+    )
+    lock_token = str(timezone.now().timestamp())
+    if not cache.add(lock_key, lock_token, timeout=lock_timeout):
+        return {"status": "skipped", "reason": "already_running", "user_id": user_id}
+
+    try:
+        try:
+            user = User.objects.get(pk=user_id, is_active=True)
+        except User.DoesNotExist:
+            return {"status": "missing", "user_id": user_id, "recommendations": 0}
+
+        try:
+            if get_candidate_snapshot(user) is None:
+                refresh_candidate_snapshot(user)
+        except CandidateEvidenceError as exc:
+            logger.info(
+                "user recommendation refresh skipped because resume evidence is unavailable",
+                extra={"user_id": user_id, "reason": str(exc)},
+            )
+            return {"status": "skipped", "reason": "resume_unavailable", "user_id": user_id}
+
+        count = rebuild_recommendations(user)
+        return {"status": "completed", "user_id": user_id, "recommendations": count}
+    except SoftTimeLimitExceeded:
+        raise
+    except Exception as exc:
+        logger.exception(
+            "user recommendation refresh failed",
+            extra={"user_id": user_id},
+        )
+        raise self.retry(exc=exc, countdown=_retry_delay(self.request.retries))
+    finally:
+        if cache.get(lock_key) == lock_token:
+            cache.delete(lock_key)
+
+
+@shared_task(
+    bind=True,
     name="applications.tasks.scheduled_job_sync",
     acks_late=True,
     soft_time_limit=getattr(settings, "CELERY_TASK_SOFT_TIME_LIMIT", 1500),
