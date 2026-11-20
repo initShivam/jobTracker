@@ -31,6 +31,20 @@ from .job_views import (
     JobMatchesView,
     JobPreferenceView,
 )
+from .company_views import (
+    ApiCompanyDetailView,
+    ApiCompanyEvidenceView,
+    ApiCompanyExternalSearchView,
+    ApiCompanyFromJobView,
+    ApiCompanyImportView,
+    ApiCompanyListView,
+    ApiCompanyRefreshView,
+    ApiCompanyResearchStatusView,
+    ApiCompanyResearchView,
+    CompanyDetailView,
+    CompanyListView,
+)
+
 
 urlpatterns = [
     path("", LandingPageView.as_view(), name="landing"),
@@ -114,4 +128,16 @@ urlpatterns = [
         ApiJobPreferenceView.as_view(),
         name="api_job_preferences",
     ),
+    # Company Technology Intelligence
+    path("companies/", CompanyListView.as_view(), name="company_list"),
+    path("companies/<int:pk>/", CompanyDetailView.as_view(), name="company_detail"),
+    path("api/companies/", ApiCompanyListView.as_view(), name="api_companies"),
+    path("api/companies/search-external/", ApiCompanyExternalSearchView.as_view(), name="api_companies_search_external"),
+    path("api/companies/import/", ApiCompanyImportView.as_view(), name="api_companies_import"),
+    path("api/companies/<int:pk>/", ApiCompanyDetailView.as_view(), name="api_company_detail"),
+    path("api/companies/<int:pk>/research/", ApiCompanyResearchView.as_view(), name="api_company_research"),
+    path("api/companies/<int:pk>/research-status/", ApiCompanyResearchStatusView.as_view(), name="api_company_research_status"),
+    path("api/companies/<int:pk>/evidence/", ApiCompanyEvidenceView.as_view(), name="api_company_evidence"),
+    path("api/companies/<int:pk>/refresh/", ApiCompanyRefreshView.as_view(), name="api_company_refresh"),
+    path("api/companies/from-job/<int:job_id>/", ApiCompanyFromJobView.as_view(), name="api_company_from_job"),
 ]

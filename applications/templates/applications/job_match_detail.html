@@ -15,7 +15,19 @@
       </div>
       <div class="sm:text-right shrink-0">{% if recommendation.score != None %}<div class="text-4xl font-extrabold text-indigo-700">{{ recommendation.score|floatformat:2 }}%</div>{% else %}<div class="text-sm font-bold text-slate-500">Insufficient information</div>{% endif %}<p class="mt-1 text-xs text-slate-400">Deterministic score {{ recommendation.score_version }}</p></div>
     </div>
-    <div class="mt-6 flex flex-wrap gap-3">{% if application_url %}<a href="{{ application_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold no-underline">View original job / Apply ↗</a>{% else %}<span class="inline-flex px-4 py-2.5 rounded-xl border border-slate-200 text-slate-500 text-sm">Application link unavailable</span>{% endif %}<form method="post" action="{% url 'api_job_save' posting.pk %}">{% csrf_token %}<button type="submit" class="inline-flex px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold cursor-pointer">{% if saved %}Unsave job{% else %}Save job{% endif %}</button></form></div>
+    <div class="mt-6 flex flex-wrap gap-3">
+      {% if application_url %}
+        <a href="{{ application_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold no-underline">View original job / Apply ↗</a>
+      {% else %}
+        <span class="inline-flex px-4 py-2.5 rounded-xl border border-slate-200 text-slate-500 text-sm">Application link unavailable</span>
+      {% endif %}
+      {% if company %}
+        <a href="{% url 'company_detail' company.pk %}" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold no-underline">
+          🏢 Company Tech Stack
+        </a>
+      {% endif %}
+      <form method="post" action="{% url 'api_job_save' posting.pk %}">{% csrf_token %}<button type="submit" class="inline-flex px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold cursor-pointer">{% if saved %}Unsave job{% else %}Save job{% endif %}</button></form>
+    </div>
     <p class="mt-4 text-sm"><a href="{{ track_application_url }}" class="font-semibold text-indigo-700 underline">Track this application in Nexaris</a></p>
     <p class="mt-4 text-[11px] text-slate-400">Source attribution:
       {% if posting.source_name == 'Adzuna' %}<a href="https://www.adzuna.co.uk/" target="_blank" rel="noopener noreferrer" class="underline">Adzuna</a>

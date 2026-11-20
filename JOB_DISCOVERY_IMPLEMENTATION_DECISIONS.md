@@ -194,3 +194,61 @@ environment; the web fetch tool also could not open the signed Adzuna
 click-through URL. The earlier direct HTTP check returned 403. Link success
 therefore remains unverified; do not bypass the provider response or claim it
 works.
+
+
+## 2026-11-12 — Global Company Intelligence: Phase 1 (Identity, Provenance & SSRF Security)
+
+### Delivered scope:
+1. **Schema and Migration:**
+   - Extended `Company` model with discovery and identity fields: `country`, `headquarters`, `industry`, `identity_status` (`provisional`/`verified`/`disputed`), `provisional_source`, and `first_discovered_at`. Added database indexes on `name`, `country`, and `identity_status`.
+   - Created `CompanySourceRecord` to retain external identifiers (Wikidata QID, OpenCorporates identifier) and prevent duplicate imports, with a unique constraint on `(data_source, external_record_id)`.
+   - Created `CompanyFact` to store general company facts (headquarters, founded year, employee count, products/services) with attributable sources, confidence ratings, and verification status (`verified_source`, `corroborated`, `detected`, `unverified`, `stale`, `conflicting`).
+   - Extended `DATA_SOURCE_TYPE_CHOICES` to include `wikidata` and `opencorporates`.
+   - Generated and applied migration `0014_global_company_intelligence_identity_provenance`.
+
+2. **Identity Resolution (`identity.py`):**
+   - Implemented `CompanyIdentityResolver` providing staged resolution:
+     1. Exact normalized primary domain match.
+     2. Exact external source identifier match (via `CompanySourceRecord`).
+     3. Exact normalized legal name + country match.
+     4. Ambiguity detection and candidate generation.
+   - Enforced rule: Identical or similar company names across different countries or without verified domains are flagged as ambiguous for review and **never silently auto-merged**.
+
+3. **SSRF and Safe HTTP Fetching (`security.py`):**
+   - Created `safe_fetch_url()` utility and `validate_hostname_safe()`.
+   - Explicitly blocks:
+     - Cloud metadata endpoints (`169.254.169.254`, `169.254.169.253`, `100.100.100.200`, `fd00:ec2::254`).
+     - Loopback, private subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), link-local, multicast, and reserved IPv4/IPv6 ranges.
+     - DNS rebinding by re-validating the resolved IP on every connection and on each HTTP redirect hop.
+     - Enforces HTTP/HTTPS protocol whitelist, connection timeouts, redirect limits, and bounded 1MB stream reading.
+   - Integrated SSRF protection into `WebsiteAdapter` and `EngineeringBlogAdapter`.
+
+4. **Testing and Verification:**
+   - Added unit and integration test suite in `test_global_company_intelligence.py` covering duplicate prevention, name disambiguation across countries, SSRF blocking, redirect checks, and model constraints.
+   - All 249 tests pass (`234` baseline + `15` new tests).
+
+## 2026-11-20 — Global Company Intelligence: Phases 2–6 (Discovery Engine, On-Demand Search, Celery Tasks, UI)
+
+### Delivered scope:
+1. **Global Company Discovery Engine (`wikidata.py`, `opencorporates.py`, `discovery.py`):**
+   - Implemented `WikidataAdapter`: SPARQL country discovery, MediaWiki API search, entity claim extraction (`P856` official website, `P17` country, `P159` headquarters, `P452` industry, `P571` inception, `P2002` Twitter/X, `P2037` GitHub repo).
+   - Implemented `OpenCorporatesAdapter`: Optional secondary provider, gracefully disabled when credentials are not supplied.
+   - Implemented `CompanyDiscoveryService`: Manages bounded batch execution (`COMPANY_DISCOVERY_BATCH_SIZE`), country iterations (`COMPANY_DISCOVERY_COUNTRIES`), persistent cursor caching to avoid re-querying discovered companies, deduplication via `CompanyIdentityResolver`, and automatic provenance tracking (`CompanySourceRecord` and `CompanyFact`).
+   - Recorded auditable `ResearchRun` execution records with discovery counts.
+
+2. **On-Demand Search and Disambiguation API (`company_views.py`):**
+   - `POST /api/companies/search-external/`: Simultaneous federated search across local `Company` records and external providers (`WikidataAdapter` and `OpenCorporatesAdapter`). Generates candidates with match reasons, confidence scores, and local existence flags without auto-merging.
+   - `POST /api/companies/import/`: Disambiguated user candidate selection. Imports company details, creates `CompanySourceRecord` and `CompanyFact` entries, and enqueues deep technology research.
+   - `POST /api/companies/<pk>/research/`: Asynchronously enqueues Celery background research for existing profiles.
+   - `GET /api/companies/<pk>/research-status/`: Pollable execution status endpoint returning run stage, status, start/end timestamps, and error messages.
+   - `GET /api/companies/<pk>/evidence/`: Deep provenance endpoint returning structured technology stack, facts, confidence ratings, and attributable source URLs.
+
+3. **Background Processing & Celery Beat Scheduling (`tasks.py`, `settings.py`):**
+   - Added task concurrency locking (`company-research:lock:{id}`) in `research_company_task` to prevent race conditions and duplicate concurrent runs.
+   - Implemented `scheduled_global_company_discovery_task` to run periodic bounded discovery.
+   - Configured `_build_celery_beat_schedule()` with `COMPANY_DISCOVERY_ENABLED`, default interval of 24 hours, and bounded country batches.
+
+4. **Web UI Templates (`company_list.html`, `company_detail.html`):**
+   - `company_list.html`: Responsive global directory view featuring country, industry, and identity status filters, plus an interactive "Search Global Registry" modal for live candidate lookup, disambiguation, and one-click import with research triggering.
+   - `company_detail.html`: Displays company profile information, facts, verification tags, categorized technology intelligence cards with confidence badges, expandable evidence drawers with source URLs, external registry links, research run history, and linked job postings.
+

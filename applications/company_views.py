@@ -1,0 +1,569 @@
+"""Views and REST API endpoints for Global Company Intelligence."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.paginator import Paginator
+from django.db.models import Count, Q
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.views import View
+
+from applications.models import (
+    Company,
+    CompanyFact,
+    CompanySourceRecord,
+    CompanyTechnology,
+    DataSource,
+    JobPosting,
+    ResearchRun,
+    TechnologyEvidence,
+)
+from applications.services.company_intelligence.adapters.wikidata import (
+    DiscoveredCompanyRecord,
+    WikidataAdapter,
+)
+from applications.services.company_intelligence.discovery import CompanyDiscoveryService
+from applications.services.company_intelligence.identity import (
+    CompanyIdentityResolver,
+    link_company_source_record,
+)
+from applications.services.company_intelligence.normalize import normalize_domain
+from applications.services.company_intelligence.pipeline import (
+    get_or_create_company_from_job,
+    is_company_stale,
+    research_company,
+)
+from applications.tasks import research_company_technology_task
+
+
+class CompanyListView(LoginRequiredMixin, View):
+    """HTML list view for exploring global companies and their technology intelligence."""
+
+    def get(self, request, *args, **kwargs):
+        query = request.GET.get("q", "").strip()
+        country_filter = request.GET.get("country", "").strip()
+        industry_filter = request.GET.get("industry", "").strip()
+        status_filter = request.GET.get("status", "").strip()
+        source_filter = request.GET.get("source", "").strip()
+
+        companies = (
+            Company.objects.all()
+            .prefetch_related("company_technologies__technology")
+            .order_by("-updated_at")
+        )
+
+        if query:
+            companies = companies.filter(
+                Q(name__icontains=query) | Q(domain__icontains=query) | Q(description__icontains=query)
+            )
+        if country_filter:
+            companies = companies.filter(country__iexact=country_filter)
+        if industry_filter:
+            companies = companies.filter(industry__icontains=industry_filter)
+        if status_filter:
+            companies = companies.filter(identity_status=status_filter)
+        if source_filter:
+            companies = companies.filter(provisional_source=source_filter)
+
+        paginator = Paginator(companies, 25)
+        page_number = request.GET.get("page")
+        page_obj = paginator.get_page(page_number)
+
+        data = []
+        for c in page_obj:
+            top_techs = c.company_technologies.select_related("technology").order_by("-confidence")[:5]
+            data.append({
+                "company": c,
+                "tech_count": c.company_technologies.count(),
+                "top_techs": [ct.technology.name for ct in top_techs],
+                "is_stale": is_company_stale(c),
+            })
+
+        # Distinct countries and industries for filter dropdowns
+        all_countries = [
+            c for c in Company.objects.values_list("country", flat=True).distinct() if c
+        ]
+        all_industries = [
+            ind for ind in Company.objects.values_list("industry", flat=True).distinct() if ind
+        ]
+
+        return render(
+            request,
+            "applications/company_list.html",
+            {
+                "companies_data": data,
+                "page_obj": page_obj,
+                "query": query,
+                "country_filter": country_filter,
+                "industry_filter": industry_filter,
+                "status_filter": status_filter,
+                "source_filter": source_filter,
+                "all_countries": sorted(all_countries)[:30],
+                "all_industries": sorted(all_industries)[:30],
+            },
+        )
+
+
+class CompanyDetailView(LoginRequiredMixin, View):
+    """HTML detail view for a company profile, facts, technology stack, and research history."""
+
+    def get(self, request, pk: int, *args, **kwargs):
+        company = get_object_or_404(Company, pk=pk)
+
+        # Trigger research asynchronously if never researched
+        if not company.last_researched_at:
+            research_company_technology_task.delay(company.pk)
+
+        comp_techs = (
+            CompanyTechnology.objects.filter(company=company)
+            .select_related("technology")
+            .prefetch_related("evidence")
+            .order_by("technology__category", "-confidence")
+        )
+
+        grouped: dict[str, list[Any]] = {}
+        for ct in comp_techs:
+            grouped.setdefault(ct.technology.get_category_display(), []).append(ct)
+
+        # General company facts
+        facts = CompanyFact.objects.filter(company=company).order_by("fact_type", "-confidence")
+        facts_by_type: dict[str, list[CompanyFact]] = {}
+        for f in facts:
+            facts_by_type.setdefault(f.get_fact_type_display(), []).append(f)
+
+        # Research audit runs
+        runs = ResearchRun.objects.filter(company=company).order_by("-started_at")[:5]
+
+        # External source records
+        sources = CompanySourceRecord.objects.filter(company=company).select_related("data_source")
+
+        # Related open jobs
+        jobs = JobPosting.objects.filter(
+            company_name__iexact=company.name,
+            is_active=True,
+        ).order_by("-posted_at")[:10]
+
+        return render(
+            request,
+            "applications/company_detail.html",
+            {
+                "company": company,
+                "grouped_technologies": grouped,
+                "total_technologies": comp_techs.count(),
+                "facts_by_type": facts_by_type,
+                "research_runs": runs,
+                "source_records": sources,
+                "jobs": jobs,
+                "is_stale": is_company_stale(company),
+            },
+        )
+
+
+class ApiCompanyListView(LoginRequiredMixin, View):
+    """JSON API to list/filter companies with pagination."""
+
+    def get(self, request, *args, **kwargs):
+        q = request.GET.get("q", "").strip()
+        country = request.GET.get("country", "").strip()
+        industry = request.GET.get("industry", "").strip()
+        status = request.GET.get("status", "").strip()
+
+        qs = Company.objects.all().order_by("name")
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(domain__icontains=q))
+        if country:
+            qs = qs.filter(country__iexact=country)
+        if industry:
+            qs = qs.filter(industry__icontains=industry)
+        if status:
+            qs = qs.filter(identity_status=status)
+
+        paginator = Paginator(qs, 25)
+        page_num = request.GET.get("page", 1)
+        page_obj = paginator.get_page(page_num)
+
+        results = []
+        for c in page_obj:
+            results.append({
+                "id": c.pk,
+                "name": c.name,
+                "domain": c.domain,
+                "website": c.website,
+                "country": c.country,
+                "headquarters": c.headquarters,
+                "industry": c.industry,
+                "identity_status": c.identity_status,
+                "last_researched_at": c.last_researched_at.isoformat() if c.last_researched_at else None,
+                "technologies_count": c.company_technologies.count(),
+            })
+
+        return JsonResponse({
+            "results": results,
+            "page": page_obj.number,
+            "total_pages": paginator.num_pages,
+            "total_count": paginator.count,
+        })
+
+
+class ApiCompanyDetailView(LoginRequiredMixin, View):
+    """JSON API to fetch full technology stack, facts, and evidence for a company."""
+
+    def get(self, request, pk: int, *args, **kwargs):
+        company = get_object_or_404(Company, pk=pk)
+        comp_techs = (
+            CompanyTechnology.objects.filter(company=company)
+            .select_related("technology")
+            .prefetch_related("evidence")
+            .order_by("-confidence")
+        )
+
+        tech_list = []
+        for ct in comp_techs:
+            evidence_items = [
+                {
+                    "source_url": ev.source_url,
+                    "evidence_text": ev.evidence_text,
+                    "source_type": ev.source_type,
+                    "evidence_label": ev.evidence_label,
+                    "team_context": ev.team_context,
+                    "collected_at": ev.collected_at.isoformat(),
+                    "source_published_at": ev.source_published_at.isoformat() if ev.source_published_at else None,
+                }
+                for ev in ct.evidence.all()
+            ]
+            tech_list.append({
+                "id": ct.technology.pk,
+                "name": ct.technology.name,
+                "category": ct.technology.category,
+                "category_display": ct.technology.get_category_display(),
+                "confidence": float(ct.confidence),
+                "confidence_percentage": round(float(ct.confidence) * 100, 1),
+                "evidence_label": ct.evidence_label,
+                "evidence_label_display": ct.get_evidence_label_display(),
+                "status": ct.status,
+                "team_context": ct.team_context,
+                "evidence_count": len(evidence_items),
+                "evidence": evidence_items,
+            })
+
+        facts = [
+            {
+                "fact_type": f.fact_type,
+                "fact_type_display": f.get_fact_type_display(),
+                "fact_value": f.fact_value,
+                "source_type": f.source_type,
+                "source_url": f.source_url,
+                "evidence_text": f.evidence_text,
+                "confidence": float(f.confidence),
+                "verification_status": f.verification_status,
+                "verification_status_display": f.get_verification_status_display(),
+            }
+            for f in company.facts.all()
+        ]
+
+        sources = [
+            {
+                "source_name": s.data_source.name,
+                "source_type": s.data_source.source_type,
+                "external_record_id": s.external_record_id,
+                "source_url": s.source_url,
+                "last_seen_at": s.last_seen_at.isoformat(),
+            }
+            for s in company.source_records.select_related("data_source")
+        ]
+
+        return JsonResponse({
+            "id": company.pk,
+            "name": company.name,
+            "domain": company.domain,
+            "website": company.website,
+            "country": company.country,
+            "headquarters": company.headquarters,
+            "industry": company.industry,
+            "identity_status": company.identity_status,
+            "github_org": company.github_org,
+            "engineering_blog_url": company.engineering_blog_url,
+            "description": company.description,
+            "last_researched_at": company.last_researched_at.isoformat() if company.last_researched_at else None,
+            "facts": facts,
+            "sources": sources,
+            "technologies": tech_list,
+        })
+
+
+class ApiCompanyExternalSearchView(LoginRequiredMixin, View):
+    """POST /api/companies/search-external/
+    
+    Searches local database and external sources (Wikidata), returning unified candidate list
+    with match status, confidence, and source attribution.
+    """
+
+    def post(self, request, *args, **kwargs):
+        try:
+            payload = json.loads(request.body.decode("utf-8")) if request.body else {}
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Invalid JSON body"}, status=400)
+
+        query = payload.get("query", "").strip()
+        if not query:
+            return JsonResponse({"error": "Query string is required."}, status=400)
+
+        candidates = []
+        seen_keys = set()
+
+        # 1. Search Local Database
+        local_matches = Company.objects.filter(
+            Q(name__icontains=query) | Q(domain__icontains=query)
+        )[:5]
+
+        for comp in local_matches:
+            key = f"local:{comp.pk}"
+            seen_keys.add(key)
+            candidates.append({
+                "name": comp.name,
+                "domain": comp.domain,
+                "website": comp.website,
+                "country": comp.country,
+                "industry": comp.industry,
+                "description": comp.description,
+                "source": "local_database",
+                "external_id": str(comp.pk),
+                "is_local": True,
+                "local_company_id": comp.pk,
+                "match_reason": "Existing record in local database",
+                "confidence": 1.0,
+            })
+
+        # 2. Search External Provider (Wikidata)
+        wiki_adapter = WikidataAdapter()
+        external_results = wiki_adapter.search_companies(query, limit=10)
+
+        for rec in external_results:
+            # Check if this external record already exists locally
+            existing_src = CompanySourceRecord.objects.filter(
+                data_source__source_type="wikidata",
+                external_record_id=rec.external_id,
+            ).select_related("company").first()
+
+            local_id = existing_src.company.pk if existing_src else None
+            is_local = bool(local_id)
+
+            # Check domain match if not matched by QID
+            if not local_id and rec.domain:
+                comp_by_domain = Company.objects.filter(domain__iexact=rec.domain).first()
+                if comp_by_domain:
+                    local_id = comp_by_domain.pk
+                    is_local = True
+
+            candidates.append({
+                "name": rec.name,
+                "domain": rec.domain,
+                "website": rec.website,
+                "country": rec.country,
+                "industry": rec.industry,
+                "description": rec.description,
+                "source": "wikidata",
+                "external_id": rec.external_id,
+                "is_local": is_local,
+                "local_company_id": local_id,
+                "match_reason": f"Discovered on Wikidata ({rec.external_id})",
+                "confidence": 0.85 if is_local else 0.75,
+                "raw_payload": rec.raw_payload,
+            })
+
+        return JsonResponse({"query": query, "candidates": candidates, "total": len(candidates)})
+
+
+class ApiCompanyImportView(LoginRequiredMixin, View):
+    """POST /api/companies/import/
+    
+    Imports a user-selected candidate, resolves identity, creates provisional Company
+    and CompanySourceRecord, stores facts, and enqueues asynchronous research.
+    """
+
+    def post(self, request, *args, **kwargs):
+        try:
+            payload = json.loads(request.body.decode("utf-8")) if request.body else {}
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Invalid JSON body"}, status=400)
+
+        name = payload.get("name", "").strip()
+        domain = payload.get("domain", "").strip()
+        external_id = payload.get("external_id", "").strip()
+        source = payload.get("source", "wikidata").strip()
+        country = payload.get("country", "").strip()
+        website = payload.get("website", "").strip()
+        description = payload.get("description", "").strip()
+        headquarters = payload.get("headquarters", "").strip()
+        industry = payload.get("industry", "").strip()
+        raw_payload = payload.get("raw_payload", {})
+
+        if not name:
+            return JsonResponse({"error": "Company name is required."}, status=400)
+
+        rec = DiscoveredCompanyRecord(
+            external_id=external_id or name.lower().replace(" ", "-"),
+            name=name,
+            domain=normalize_domain(domain or website),
+            website=website,
+            country=country,
+            headquarters=headquarters,
+            industry=industry,
+            description=description,
+            source_url=f"https://www.wikidata.org/wiki/{external_id}" if external_id and source == "wikidata" else "",
+            source_type=source,
+            raw_payload=raw_payload,
+        )
+
+        result = CompanyDiscoveryService.process_discovered_record(rec)
+        if result.get("action") == "ambiguous":
+            return JsonResponse({
+                "status": "ambiguous",
+                "message": "Company identity is ambiguous with existing records. Please review candidates.",
+            }, status=409)
+
+        company_id = result.get("company_id")
+        # Enqueue background technology and facts research
+        research_company_technology_task.delay(company_id)
+
+        return JsonResponse({
+            "status": "imported",
+            "action": result.get("action"),
+            "company_id": company_id,
+            "company_name": result.get("name"),
+            "research_status": "queued",
+        }, status=201 if result.get("action") == "created" else 200)
+
+
+class ApiCompanyResearchView(LoginRequiredMixin, View):
+    """POST /api/companies/<pk>/research/
+    
+    Queue or trigger asynchronous research for a company.
+    """
+
+    def post(self, request, pk: int, *args, **kwargs):
+        company = get_object_or_404(Company, pk=pk)
+        force = request.POST.get("force", "false").lower() in ("true", "1")
+        research_company_technology_task.delay(company.pk, force=force)
+        return JsonResponse({
+            "status": "queued",
+            "company_id": company.pk,
+            "message": f"Background research queued for {company.name}",
+        })
+
+
+class ApiCompanyResearchStatusView(LoginRequiredMixin, View):
+    """GET /api/companies/<pk>/research-status/
+    
+    Returns the current status of the most recent ResearchRun.
+    """
+
+    def get(self, request, pk: int, *args, **kwargs):
+        company = get_object_or_404(Company, pk=pk)
+        latest_run = ResearchRun.objects.filter(company=company).order_by("-started_at").first()
+
+        if not latest_run:
+            status = "not_researched" if not company.last_researched_at else "completed"
+            return JsonResponse({
+                "company_id": company.pk,
+                "status": status,
+                "technologies_found": company.company_technologies.count(),
+                "last_researched_at": company.last_researched_at.isoformat() if company.last_researched_at else None,
+            })
+
+        return JsonResponse({
+            "company_id": company.pk,
+            "run_id": latest_run.pk,
+            "status": latest_run.status,
+            "sources_attempted": latest_run.sources_attempted,
+            "sources_succeeded": latest_run.sources_succeeded,
+            "technologies_found": latest_run.technologies_found,
+            "evidence_added": latest_run.evidence_added,
+            "errors": latest_run.errors,
+            "started_at": latest_run.started_at.isoformat(),
+            "completed_at": latest_run.completed_at.isoformat() if latest_run.completed_at else None,
+        })
+
+
+class ApiCompanyEvidenceView(LoginRequiredMixin, View):
+    """GET /api/companies/<pk>/evidence/
+    
+    Paginated evidence list backing company facts and technologies.
+    """
+
+    def get(self, request, pk: int, *args, **kwargs):
+        company = get_object_or_404(Company, pk=pk)
+        ev_qs = TechnologyEvidence.objects.filter(
+            company_technology__company=company
+        ).select_related("company_technology__technology").order_by("-collected_at")
+
+        paginator = Paginator(ev_qs, 20)
+        page_num = request.GET.get("page", 1)
+        page_obj = paginator.get_page(page_num)
+
+        items = [
+            {
+                "id": ev.pk,
+                "technology": ev.company_technology.technology.name,
+                "source_url": ev.source_url,
+                "source_type": ev.source_type,
+                "evidence_label": ev.evidence_label,
+                "evidence_text": ev.evidence_text,
+                "team_context": ev.team_context,
+                "collected_at": ev.collected_at.isoformat(),
+            }
+            for ev in page_obj
+        ]
+
+        return JsonResponse({
+            "company_id": company.pk,
+            "evidence": items,
+            "page": page_obj.number,
+            "total_pages": paginator.num_pages,
+            "total_count": paginator.count,
+        })
+
+
+class ApiCompanyRefreshView(LoginRequiredMixin, View):
+    """POST /api/companies/<pk>/refresh/"""
+
+    def post(self, request, pk: int, *args, **kwargs):
+        company = get_object_or_404(Company, pk=pk)
+        result = research_company(company, force=True)
+        return JsonResponse(result)
+
+
+class ApiCompanyFromJobView(LoginRequiredMixin, View):
+    """GET /api/companies/from-job/<job_id>/"""
+
+    def get(self, request, job_id: int, *args, **kwargs):
+        posting = get_object_or_404(JobPosting, pk=job_id)
+        company = get_or_create_company_from_job(posting)
+
+        if not company.last_researched_at:
+            research_company_technology_task.delay(company.pk)
+
+        comp_techs = (
+            CompanyTechnology.objects.filter(company=company)
+            .select_related("technology")
+            .order_by("-confidence")
+        )
+
+        return JsonResponse({
+            "company_id": company.pk,
+            "company_name": company.name,
+            "company_domain": company.domain,
+            "technologies": [
+                {
+                    "name": ct.technology.name,
+                    "category": ct.technology.category,
+                    "confidence": float(ct.confidence),
+                    "evidence_label": ct.evidence_label,
+                }
+                for ct in comp_techs
+            ],
+        })

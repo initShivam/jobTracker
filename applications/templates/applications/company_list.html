@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+
+{% block title %}Global Company Intelligence — Nexaris{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="sm:flex sm:items-center sm:justify-between mb-8">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Global Company Intelligence</h1>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Search companies across India and international markets, inspect evidence-backed technology stacks, and run on-demand research.
+      </p>
+    </div>
+    <div class="mt-4 sm:mt-0 flex gap-2">
+      <button type="button"
+              id="open-external-search-btn"
+              class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm">
+        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+        </svg>
+        Search Global Web / Wikidata
+      </button>
+    </div>
+  </div>
+
+  <!-- Search & Filter Form -->
+  <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 mb-8 shadow-sm">
+    <form method="get" class="grid grid-cols-1 md:grid-cols-5 gap-3">
+      <div class="md:col-span-2">
+        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Company / Domain</label>
+        <input type="text"
+               name="q"
+               value="{{ query }}"
+               placeholder="Search directory by name, domain..."
+               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Country</label>
+        <select name="country"
+                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="">All Countries</option>
+          {% for c in all_countries %}
+            <option value="{{ c }}" {% if country_filter == c %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Industry</label>
+        <select name="industry"
+                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="">All Industries</option>
+          {% for ind in all_industries %}
+            <option value="{{ ind }}" {% if industry_filter == ind %}selected{% endif %}>{{ ind }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="flex items-end gap-2">
+        <button type="submit"
+                class="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm">
+          Filter
+        </button>
+        {% if query or country_filter or industry_filter or status_filter %}
+          <a href="{% url 'company_list' %}" class="px-3 py-2 text-sm text-slate-600 dark:text-slate-400 hover:underline">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- On-Demand External Search Modal -->
+  <div id="external-search-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl max-w-2xl w-full mx-4 p-6 overflow-hidden">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 dark:text-white">Search Global Company Directory</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Discover and import any company across Wikidata and public registries.</p>
+        </div>
+        <button type="button" id="close-modal-btn" class="text-slate-400 hover:text-slate-600 dark:hover:text-white text-2xl font-bold">&times;</button>
+      </div>
+
+      <div class="flex gap-2 mb-4">
+        <input type="text"
+               id="ext-search-input"
+               placeholder="Enter company name or domain (e.g. 'Infosys', 'Stripe', 'Atlassian')..."
+               class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <button type="button"
+                id="ext-search-submit"
+                class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg">
+          Search External
+        </button>
+      </div>
+
+      <div id="ext-search-loading" class="hidden text-center py-8">
+        <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-indigo-500 border-t-transparent"></div>
+        <p class="text-xs text-slate-500 mt-2">Searching local database and Wikidata...</p>
+      </div>
+
+      <div id="ext-search-results" class="max-h-80 overflow-y-auto space-y-2.5">
+        <p class="text-xs text-slate-400 italic text-center py-6">Enter a company name above to find and import candidate profiles.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Company Grid -->
+  {% if companies_data %}
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for item in companies_data %}
+      <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-white">
+                <a href="{% url 'company_detail' item.company.pk %}" class="hover:text-blue-600 dark:hover:text-blue-400">
+                  {{ item.company.name }}
+                </a>
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {{ item.company.domain }} {% if item.company.country %}• {{ item.company.country }}{% endif %}
+              </p>
+            </div>
+            <div class="flex flex-col items-end gap-1">
+              {% if item.company.identity_status == "verified" %}
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
+                  Verified
+                </span>
+              {% else %}
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+                  Provisional
+                </span>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if item.company.description %}
+            <p class="mt-2 text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+              {{ item.company.description }}
+            </p>
+          {% endif %}
+
+          <div class="mt-4">
+            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-2">
+              Detected Stack ({{ item.tech_count }})
+            </span>
+            <div class="flex flex-wrap gap-1.5">
+              {% for tech in item.top_techs %}
+                <span class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                  {{ tech }}
+                </span>
+              {% empty %}
+                <span class="text-xs text-slate-400 italic">No technologies indexed yet</span>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
+          <span class="text-xs text-slate-400">
+            {% if item.company.last_researched_at %}
+              Researched {{ item.company.last_researched_at|timesince }} ago
+            {% else %}
+              Not researched yet
+            {% endif %}
+          </span>
+          <a href="{% url 'company_detail' item.company.pk %}"
+             class="inline-flex items-center text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800">
+            View Intel &rarr;
+          </a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Pagination -->
+  {% if page_obj.has_other_pages %}
+    <div class="mt-8 flex justify-center gap-2">
+      {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if country_filter %}&country={{ country_filter }}{% endif %}"
+           class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
+          Previous
+        </a>
+      {% endif %}
+      <span class="px-3 py-1.5 text-sm text-slate-500">
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+      </span>
+      {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if country_filter %}&country={{ country_filter }}{% endif %}"
+           class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
+          Next
+        </a>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% else %}
+  <div class="text-center py-12 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-8">
+    <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+      <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+    </svg>
+    <h3 class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">No companies found in directory</h3>
+    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Try searching external discovery sources (Wikidata) or clear your filters.</p>
+    <div class="mt-4">
+      <button type="button"
+              onclick="document.getElementById('open-external-search-btn').click();"
+              class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm">
+        Search External Web Sources
+      </button>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Modal Script -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const modal = document.getElementById("external-search-modal");
+  const openBtn = document.getElementById("open-external-search-btn");
+  const closeBtn = document.getElementById("close-modal-btn");
+  const searchInput = document.getElementById("ext-search-input");
+  const submitBtn = document.getElementById("ext-search-submit");
+  const loading = document.getElementById("ext-search-loading");
+  const resultsDiv = document.getElementById("ext-search-results");
+
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  openBtn.addEventListener("click", () => {
+    modal.classList.remove("hidden");
+    searchInput.focus();
+  });
+  closeBtn.addEventListener("click", () => modal.classList.add("hidden"));
+
+  submitBtn.addEventListener("click", performSearch);
+  searchInput.addEventListener("keypress", (e) => {
+    if (e.key === "Enter") performSearch();
+  });
+
+  async function performSearch() {
+    const q = searchInput.value.trim();
+    if (!q) return;
+
+    loading.classList.remove("hidden");
+    resultsDiv.innerHTML = "";
+
+    try {
+      const res = await fetch("{% url 'api_companies_search_external' %}", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrftoken,
+        },
+        body: JSON.stringify({ query: q }),
+      });
+      const data = await res.json();
+      loading.classList.add("hidden");
+
+      if (!data.candidates || data.candidates.length === 0) {
+        resultsDiv.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">No candidates found for '${q}'.</p>`;
+        return;
+      }
+
+      data.candidates.forEach((c) => {
+        const card = document.createElement("div");
+        card.className = "p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 flex items-center justify-between";
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-sm text-slate-900 dark:text-white">${c.name}</span>
+              ${c.country ? `<span class="text-xs text-slate-500">(${c.country})</span>` : ""}
+              ${c.is_local ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 font-medium">In Directory</span>` : ""}
+            </div>
+            <p class="text-xs text-slate-500">${c.domain || c.website || "No official website listed"}</p>
+            ${c.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-1">${c.description}</p>` : ""}
+          </div>
+          <div>
+            ${
+              c.is_local
+                ? `<a href="/companies/${c.local_company_id}/" class="px-3 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-md hover:bg-slate-300">View</a>`
+                : `<button type="button" class="import-candidate-btn px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-md">Import & Research</button>`
+            }
+          </div>
+        `;
+
+        if (!c.is_local) {
+          const btn = card.querySelector(".import-candidate-btn");
+          btn.addEventListener("click", async () => {
+            btn.disabled = true;
+            btn.textContent = "Importing...";
+            try {
+              const impRes = await fetch("{% url 'api_companies_import' %}", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-CSRFToken": csrftoken,
+                },
+                body: JSON.stringify(c),
+              });
+              const impData = await impRes.json();
+              if (impData.company_id) {
+                window.location.href = `/companies/${impData.company_id}/`;
+              } else {
+                alert(impData.message || "Failed to import company");
+                btn.disabled = false;
+                btn.textContent = "Retry Import";
+              }
+            } catch (err) {
+              alert("Error importing candidate: " + err);
+              btn.disabled = false;
+              btn.textContent = "Import & Research";
+            }
+          });
+        }
+
+        resultsDiv.appendChild(card);
+      });
+    } catch (err) {
+      loading.classList.add("hidden");
+      resultsDiv.innerHTML = `<p class="text-xs text-red-500 text-center py-4">Error searching external sources: ${err}</p>`;
+    }
+  }
+});
+</script>
+{% endblock %}

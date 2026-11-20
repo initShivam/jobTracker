@@ -285,12 +285,23 @@ def acquire_job_discovery_lock() -> str | None:
         int(getattr(settings, "JOB_DISCOVERY_LOCK_TIMEOUT_SECONDS", 3600)),
         1,
     )
-    return token if cache.add("job-discovery:sync-lock", token, timeout=timeout) else None
+    try:
+        return token if cache.add("job-discovery:sync-lock", token, timeout=timeout) else None
+    except Exception as exc:
+        logger.warning("Cache lock acquisition failed (e.g. Redis unreachable): %s", exc)
+        if getattr(settings, "DEBUG", False):
+            return token
+        raise JobProviderTemporaryError(
+            "Caching service (Redis) is currently unreachable. Please check the Redis service or enable local cache."
+        )
 
 
 def release_job_discovery_lock(token: str | None) -> None:
-    if token and cache.get("job-discovery:sync-lock") == token:
-        cache.delete("job-discovery:sync-lock")
+    try:
+        if token and cache.get("job-discovery:sync-lock") == token:
+            cache.delete("job-discovery:sync-lock")
+    except Exception as exc:
+        logger.warning("Cache lock release failed: %s", exc)
 
 
 def sync_global_postings(
@@ -647,14 +658,19 @@ def refresh_for_user(
             int(getattr(settings, "JOB_DISCOVERY_MANUAL_COOLDOWN_SECONDS", 0)),
             0,
         )
-        if cooldown and not cache.add(
-            f"job-discovery:manual-cooldown:{user.pk}",
-            True,
-            timeout=cooldown,
-        ):
-            raise JobProviderTemporaryError(
-                "Job refresh is cooling down. Please try again shortly."
-            )
+        try:
+            if cooldown and not cache.add(
+                f"job-discovery:manual-cooldown:{user.pk}",
+                True,
+                timeout=cooldown,
+            ):
+                raise JobProviderTemporaryError(
+                    "Job refresh is cooling down. Please try again shortly."
+                )
+        except JobProviderTemporaryError:
+            raise
+        except Exception as exc:
+            logger.warning("Cache cooldown check failed (e.g. Redis unreachable): %s", exc)
         preferences = get_job_preference(user)
         if adapter is not None:
             result = sync_postings(preferences, adapter=adapter, max_pages=max_pages)

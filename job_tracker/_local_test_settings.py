@@ -15,6 +15,9 @@ CACHES = {
         "LOCATION": "job-tracker-test-cache",
     }
 }
+# Execute Celery tasks eagerly during test runs to avoid connecting to a live Redis broker
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_EAGER_PROPAGATES = True
 DEBUG = True
 SECURE_SSL_REDIRECT = False
 # Tests should resolve source static files directly; a production manifest is

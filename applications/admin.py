@@ -192,3 +192,74 @@ class JobProviderSyncAdmin(admin.ModelAdmin):
         "errors",
         "created_at",
     )
+
+
+# ---------------------------------------------------------------------------
+# Company Technology Intelligence Admin
+# ---------------------------------------------------------------------------
+
+from .models import (
+    Company,
+    CompanyFact,
+    CompanySourceRecord,
+    CompanyTechnology,
+    DataSource,
+    JobTechnology,
+    ResearchRun,
+    Technology,
+    TechnologyEvidence,
+)
+
+
+@admin.register(Company)
+class CompanyAdmin(admin.ModelAdmin):
+    list_display = ("name", "domain", "country", "identity_status", "website", "last_researched_at")
+    list_filter = ("identity_status", "country")
+    search_fields = ("name", "domain", "country")
+
+
+@admin.register(CompanySourceRecord)
+class CompanySourceRecordAdmin(admin.ModelAdmin):
+    list_display = ("company", "data_source", "external_record_id", "last_seen_at")
+    list_filter = ("data_source",)
+    search_fields = ("company__name", "external_record_id")
+
+
+@admin.register(CompanyFact)
+class CompanyFactAdmin(admin.ModelAdmin):
+    list_display = ("company", "fact_type", "fact_value", "verification_status", "confidence", "source_type")
+    list_filter = ("fact_type", "verification_status", "source_type")
+    search_fields = ("company__name", "fact_value")
+
+
+@admin.register(Technology)
+class TechnologyAdmin(admin.ModelAdmin):
+    list_display = ("name", "category", "created_at")
+    list_filter = ("category",)
+    search_fields = ("name",)
+
+
+class TechnologyEvidenceInline(admin.TabularInline):
+    model = TechnologyEvidence
+    extra = 0
+    readonly_fields = ("source_url", "source_type", "evidence_label", "collected_at")
+
+
+@admin.register(CompanyTechnology)
+class CompanyTechnologyAdmin(admin.ModelAdmin):
+    list_display = ("company", "technology", "confidence", "evidence_label", "status", "last_verified_at")
+    list_filter = ("evidence_label", "status", "technology__category")
+    search_fields = ("company__name", "technology__name")
+    inlines = [TechnologyEvidenceInline]
+
+
+@admin.register(ResearchRun)
+class ResearchRunAdmin(admin.ModelAdmin):
+    list_display = ("company", "status", "technologies_found", "evidence_added", "started_at", "completed_at")
+    list_filter = ("status",)
+    search_fields = ("company__name",)
+
+
+admin.site.register(DataSource)
+admin.site.register(JobTechnology)
+

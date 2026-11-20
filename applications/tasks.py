@@ -278,3 +278,110 @@ def expire_stale_job_postings(self):
     except Exception as exc:
         logger.exception("stale job expiration task failed")
         raise self.retry(exc=exc, countdown=_retry_delay(self.request.retries))
+
+
+@shared_task(
+    bind=True,
+    name="applications.tasks.research_company_technology_task",
+    acks_late=True,
+    max_retries=3,
+)
+def research_company_technology_task(self, company_id: int, force: bool = False):
+    """Run technology intelligence research on a specific company in the background with lock."""
+    from django.core.cache import cache
+    from applications.models import Company
+    from applications.services.company_intelligence.pipeline import research_company
+
+    lock_key = f"company-research:lock:{company_id}"
+    lock_token = str(timezone.now().timestamp())
+    # Acquire lock for up to 10 minutes to prevent duplicate concurrent research
+    if not cache.add(lock_key, lock_token, timeout=600):
+        logger.info("Research for company %s skipped: already running", company_id)
+        return {"status": "skipped", "reason": "already_running", "company_id": company_id}
+
+    try:
+        company = Company.objects.get(pk=company_id)
+        result = research_company(company, force=force)
+        return result
+    except Company.DoesNotExist:
+        return {"status": "missing", "company_id": company_id}
+    except Exception as exc:
+        logger.exception("Company technology research task failed for company %s", company_id)
+        raise self.retry(exc=exc, countdown=_retry_delay(self.request.retries))
+    finally:
+        if cache.get(lock_key) == lock_token:
+            cache.delete(lock_key)
+
+
+@shared_task(
+    bind=True,
+    name="applications.tasks.scheduled_global_company_discovery_task",
+    acks_late=True,
+)
+def scheduled_global_company_discovery_task(self):
+    """Periodic Celery Beat task to run bounded company discovery across configured countries."""
+    from django.core.cache import cache
+    from applications.services.company_intelligence.discovery import CompanyDiscoveryService
+
+    if not getattr(settings, "COMPANY_DISCOVERY_ENABLED", False):
+        return {"status": "disabled"}
+
+    lock_key = "company-discovery:global-lock"
+    lock_token = str(timezone.now().timestamp())
+    if not cache.add(lock_key, lock_token, timeout=1800):
+        logger.info("Global company discovery skipped: another run is active")
+        return {"status": "skipped", "reason": "already_running"}
+
+    countries = getattr(settings, "COMPANY_DISCOVERY_COUNTRIES", ["in", "us", "gb", "de"])
+    batch_size = int(getattr(settings, "COMPANY_DISCOVERY_BATCH_SIZE", 25))
+    service = CompanyDiscoveryService()
+    results = []
+
+    try:
+        for country in countries:
+            res = service.run_discovery_batch(country=country, batch_size=batch_size, source="wikidata")
+            results.append({
+                "country": country,
+                "fetched": res.fetched,
+                "created": res.created,
+                "matched": res.matched,
+                "ambiguous": res.ambiguous,
+            })
+        return {"status": "completed", "results": results}
+    except Exception as exc:
+        logger.exception("Scheduled global company discovery failed: %s", exc)
+        return {"status": "failed", "error": str(exc)}
+    finally:
+        if cache.get(lock_key) == lock_token:
+            cache.delete(lock_key)
+
+
+@shared_task(
+    bind=True,
+    name="applications.tasks.refresh_stale_company_technologies_task",
+    acks_late=True,
+)
+def refresh_stale_company_technologies_task(self):
+    """Scan and refresh stale companies."""
+    from applications.models import Company
+    from applications.services.company_intelligence.pipeline import (
+        is_company_stale,
+        research_company,
+    )
+
+    if not getattr(settings, "COMPANY_INTELLIGENCE_ENABLED", True):
+        return {"status": "disabled"}
+
+    refreshed = 0
+    errors = 0
+    for company in Company.objects.all().order_by("last_researched_at")[:20]:
+        if is_company_stale(company):
+            try:
+                research_company(company)
+                refreshed += 1
+            except Exception:
+                logger.exception("Failed refreshing company %s", company.name)
+                errors += 1
+
+    return {"status": "completed", "refreshed": refreshed, "errors": errors}
+

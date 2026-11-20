@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
 import uuid
 
 from .storage import PrivateAnalysisStorage
@@ -662,3 +663,495 @@ class JobProviderSync(models.Model):
 
     def __str__(self):
         return f"{self.provider_name} sync {self.status} ({self.started_at:%Y-%m-%d %H:%M:%S})"
+
+
+# ---------------------------------------------------------------------------
+# Company Technology Intelligence
+# ---------------------------------------------------------------------------
+
+TECH_CATEGORY_CHOICES = [
+    ("language", "Programming Language"),
+    ("frontend", "Frontend"),
+    ("backend", "Backend / Framework"),
+    ("database", "Database / Storage"),
+    ("cloud", "Cloud"),
+    ("devops", "DevOps / Infrastructure"),
+    ("ai_ml", "AI / ML"),
+    ("data", "Data Engineering"),
+    ("mobile", "Mobile"),
+    ("tool", "Development Tool"),
+    ("architecture", "Architecture / API"),
+    ("other", "Other"),
+]
+
+EVIDENCE_LABEL_CHOICES = [
+    ("officially_stated", "Officially stated"),
+    ("repository_derived", "Repository-derived"),
+    ("job_derived", "Job-derived"),
+    ("community_reported", "Community-reported"),
+    ("website_detected", "Website-detected"),
+]
+
+COMPANY_TECH_STATUS_CHOICES = [
+    ("active", "Active"),
+    ("stale", "Stale"),
+    ("unverified", "Unverified"),
+]
+
+RESEARCH_RUN_STATUS_CHOICES = [
+    ("running", "Running"),
+    ("succeeded", "Succeeded"),
+    ("partial", "Partial"),
+    ("failed", "Failed"),
+]
+
+DATA_SOURCE_TYPE_CHOICES = [
+    ("github_api", "GitHub API"),
+    ("website", "Company Website"),
+    ("engineering_blog", "Engineering Blog"),
+    ("job_description", "Job Description"),
+    ("wikidata", "Wikidata"),
+    ("opencorporates", "OpenCorporates"),
+    ("stackshare", "StackShare"),
+    ("builtwith", "BuiltWith"),
+    ("wappalyzer", "Wappalyzer"),
+]
+
+COMPANY_IDENTITY_STATUS_CHOICES = [
+    ("provisional", "Provisional"),
+    ("verified", "Verified"),
+    ("disputed", "Disputed"),
+]
+
+FACT_TYPE_CHOICES = [
+    ("description", "Description"),
+    ("industry", "Industry"),
+    ("headquarters", "Headquarters"),
+    ("country", "Country"),
+    ("founded_year", "Founded Year"),
+    ("products", "Products"),
+    ("services", "Services"),
+    ("employee_range", "Employee Range"),
+    ("revenue_range", "Revenue Range"),
+    ("other", "Other"),
+]
+
+FACT_VERIFICATION_STATUS_CHOICES = [
+    ("verified_source", "Verified from attributable source"),
+    ("corroborated", "Corroborated across multiple sources"),
+    ("detected", "Automatically detected signal"),
+    ("unverified", "Unverified / weak evidence"),
+    ("stale", "Stale / outdated"),
+    ("conflicting", "Conflicting evidence"),
+]
+
+
+class Company(models.Model):
+    """One canonical record per company, identified primarily by its official domain."""
+
+    name = models.CharField(max_length=255)
+    domain = models.CharField(max_length=255, unique=True)
+    website = models.URLField(max_length=500, blank=True)
+    country = models.CharField(
+        max_length=100,
+        blank=True,
+        db_index=True,
+        help_text="Primary country of operations or registration (e.g. 'India', 'United States')",
+    )
+    headquarters = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="City and region of corporate headquarters",
+    )
+    industry = models.CharField(
+        max_length=150,
+        blank=True,
+        db_index=True,
+        help_text="Primary industry or sector",
+    )
+    identity_status = models.CharField(
+        max_length=20,
+        choices=COMPANY_IDENTITY_STATUS_CHOICES,
+        default="provisional",
+        db_index=True,
+        help_text="provisional: automated import/discovery; verified: verified identity",
+    )
+    provisional_source = models.CharField(
+        max_length=50,
+        blank=True,
+        help_text="Initial source that created this company record (e.g. 'wikidata', 'job_posting')",
+    )
+    github_org = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="GitHub organisation slug, e.g. 'google'",
+    )
+    engineering_blog_url = models.URLField(max_length=500, blank=True)
+    description = models.TextField(blank=True)
+    last_researched_at = models.DateTimeField(blank=True, null=True)
+    first_discovered_at = models.DateTimeField(default=timezone.now)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "companies"
+        indexes = [
+            models.Index(fields=["domain"], name="company_domain_idx"),
+            models.Index(fields=["name"], name="company_name_idx"),
+            models.Index(fields=["country"], name="company_country_idx"),
+            models.Index(fields=["identity_status"], name="company_id_status_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.domain})"
+
+
+class Technology(models.Model):
+    """Canonical technology catalog — one row per technology."""
+
+    name = models.CharField(max_length=160, unique=True)
+    category = models.CharField(
+        max_length=20,
+        choices=TECH_CATEGORY_CHOICES,
+        default="other",
+        db_index=True,
+    )
+    # Aliases stored as a list of lowercase strings, e.g. ["js", "ecmascript"]
+    aliases = models.JSONField(default=list, blank=True)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "technologies"
+        indexes = [
+            models.Index(fields=["category"], name="technology_category_idx"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class CompanyTechnology(models.Model):
+    """Aggregated relationship between a company and a technology."""
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="company_technologies",
+    )
+    technology = models.ForeignKey(
+        Technology,
+        on_delete=models.CASCADE,
+        related_name="company_technologies",
+    )
+    # Best evidence label across all evidence rows
+    evidence_label = models.CharField(
+        max_length=25,
+        choices=EVIDENCE_LABEL_CHOICES,
+        default="job_derived",
+    )
+    # Confidence in [0.0, 1.0] computed by the confidence service
+    confidence = models.DecimalField(
+        max_digits=4,
+        decimal_places=3,
+        default=0,
+    )
+    status = models.CharField(
+        max_length=15,
+        choices=COMPANY_TECH_STATUS_CHOICES,
+        default="active",
+    )
+    # Optional team/product context extracted from evidence
+    team_context = models.CharField(max_length=200, blank=True)
+    first_seen_at = models.DateTimeField(auto_now_add=True)
+    last_verified_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "technology"],
+                name="company_technology_unique",
+            ),
+        ]
+        ordering = ["-confidence", "technology__name"]
+        indexes = [
+            models.Index(
+                fields=["company", "-confidence"],
+                name="company_technology_score_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.company.name} uses {self.technology.name} ({self.confidence:.0%})"
+
+
+class TechnologyEvidence(models.Model):
+    """Individual evidence record backing one CompanyTechnology finding."""
+
+    company_technology = models.ForeignKey(
+        CompanyTechnology,
+        on_delete=models.CASCADE,
+        related_name="evidence",
+    )
+    source_url = models.URLField(max_length=1000)
+    evidence_text = models.TextField(
+        help_text="Verbatim excerpt or description of the evidence",
+    )
+    source_type = models.CharField(
+        max_length=25,
+        choices=DATA_SOURCE_TYPE_CHOICES,
+    )
+    evidence_label = models.CharField(
+        max_length=25,
+        choices=EVIDENCE_LABEL_CHOICES,
+    )
+    # Optional: team/product this evidence belongs to
+    team_context = models.CharField(max_length=200, blank=True)
+    # Date the source content was published (if known)
+    source_published_at = models.DateTimeField(blank=True, null=True)
+    collected_at = models.DateTimeField(auto_now_add=True)
+    extraction_method = models.CharField(max_length=50, blank=True)
+
+    class Meta:
+        ordering = ["-collected_at"]
+        indexes = [
+            models.Index(
+                fields=["company_technology", "-collected_at"],
+                name="tech_evidence_ct_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Evidence for {self.company_technology} via {self.source_type}"
+
+
+class JobTechnology(models.Model):
+    """Technologies explicitly extracted from one job description."""
+
+    posting = models.ForeignKey(
+        "JobPosting",
+        on_delete=models.CASCADE,
+        related_name="job_technologies",
+    )
+    technology = models.ForeignKey(
+        Technology,
+        on_delete=models.CASCADE,
+        related_name="job_technologies",
+    )
+    is_required = models.BooleanField(
+        default=False,
+        help_text="True when the job description marks this as required (not just preferred)",
+    )
+    evidence_text = models.CharField(max_length=500, blank=True)
+    extracted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["posting", "technology"],
+                name="job_technology_unique",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["technology"], name="job_technology_tech_idx"),
+        ]
+
+    def __str__(self):
+        req = "required" if self.is_required else "preferred"
+        return f"{self.technology.name} ({req}) in {self.posting}"
+
+
+class DataSource(models.Model):
+    """Configuration record for each permitted intelligence source."""
+
+    name = models.CharField(max_length=50, unique=True)
+    source_type = models.CharField(
+        max_length=25,
+        choices=DATA_SOURCE_TYPE_CHOICES,
+    )
+    terms_url = models.URLField(max_length=500, blank=True)
+    enabled = models.BooleanField(default=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        status = "enabled" if self.enabled else "disabled"
+        return f"{self.name} ({self.source_type}, {status})"
+
+
+class ResearchRun(models.Model):
+    """Audit log for one research attempt on a company."""
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="research_runs",
+    )
+    status = models.CharField(
+        max_length=15,
+        choices=RESEARCH_RUN_STATUS_CHOICES,
+        default="running",
+    )
+    sources_attempted = models.JSONField(default=list, blank=True)
+    sources_succeeded = models.JSONField(default=list, blank=True)
+    technologies_found = models.PositiveIntegerField(default=0)
+    evidence_added = models.PositiveIntegerField(default=0)
+    errors = models.JSONField(default=list, blank=True)
+    started_at = models.DateTimeField()
+    completed_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        indexes = [
+            models.Index(
+                fields=["company", "-started_at"],
+                name="research_run_company_idx",
+            ),
+            models.Index(fields=["status"], name="research_run_status_idx"),
+        ]
+
+    def __str__(self):
+        return f"Research run for {self.company.name} — {self.status} ({self.started_at:%Y-%m-%d})"
+
+
+class CompanySourceRecord(models.Model):
+    """External source identity linking a Company to an external discovery or registry system.
+    
+    Prevents repeated imports and preserves provenance (e.g. Wikidata QID, OpenCorporates ID).
+    """
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="source_records",
+    )
+    data_source = models.ForeignKey(
+        DataSource,
+        on_delete=models.CASCADE,
+        related_name="company_records",
+    )
+    external_record_id = models.CharField(
+        max_length=255,
+        help_text="External identifier from the source, e.g. 'Q95' for Wikidata or 'in/123456'",
+    )
+    source_url = models.URLField(max_length=1000, blank=True)
+    raw_payload = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Safely normalized source record snapshot at the time of retrieval",
+    )
+    first_seen_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-last_seen_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["data_source", "external_record_id"],
+                name="company_source_record_unique",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["data_source", "external_record_id"],
+                name="comp_src_rec_lookup_idx",
+            ),
+            models.Index(fields=["company"], name="comp_src_rec_company_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.data_source.name} record for {self.company.name} ({self.external_record_id})"
+
+
+class CompanyFact(models.Model):
+    """General company facts (headquarters, founded year, employee count, industry, products).
+    
+    Stores non-technology factual claims with source evidence and verification status.
+    """
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="facts",
+    )
+    fact_type = models.CharField(
+        max_length=30,
+        choices=FACT_TYPE_CHOICES,
+        db_index=True,
+    )
+    fact_value = models.TextField(
+        help_text="Normalized or formatted value of this fact",
+    )
+    original_value = models.TextField(
+        blank=True,
+        help_text="Raw or unnormalized value as reported by the source",
+    )
+    source_url = models.URLField(max_length=1000, blank=True)
+    source_type = models.CharField(
+        max_length=25,
+        choices=DATA_SOURCE_TYPE_CHOICES,
+    )
+    evidence_text = models.TextField(
+        blank=True,
+        help_text="Excerpt or supporting evidence text",
+    )
+    confidence = models.DecimalField(
+        max_digits=4,
+        decimal_places=3,
+        default=0.700,
+    )
+    verification_status = models.CharField(
+        max_length=25,
+        choices=FACT_VERIFICATION_STATUS_CHOICES,
+        default="verified_source",
+    )
+    observed_at = models.DateTimeField(blank=True, null=True)
+    collected_at = models.DateTimeField(auto_now_add=True)
+    last_checked_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["company", "fact_type", "-confidence"]
+        indexes = [
+            models.Index(fields=["company", "fact_type"], name="company_fact_comp_type_idx"),
+            models.Index(fields=["fact_type", "verification_status"], name="company_fact_type_stat_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.company.name} — {self.fact_type}: {self.fact_value[:40]}"
+
+
+class CompanyDiscoveryCursor(models.Model):
+    """Durable database persistence for batch discovery pagination cursors.
+
+    Prevents restarting from offset 0 across worker or cache restarts.
+    """
+
+    source_name = models.CharField(max_length=50, default="wikidata")
+    country_code = models.CharField(max_length=10)
+    current_offset = models.PositiveIntegerField(default=0)
+    records_discovered = models.PositiveIntegerField(default=0)
+    last_run_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["source_name", "country_code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_name", "country_code"],
+                name="company_discovery_cursor_unique",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["source_name", "country_code"], name="comp_disc_cursor_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.source_name}:{self.country_code} (offset={self.current_offset})"
+

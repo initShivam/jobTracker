@@ -200,9 +200,12 @@ class JobMatchDetailView(LoginRequiredMixin, TemplateView):
             if source.source_name in LIVE_PROVIDER_SOURCE_NAMES
             and safe_external_job_url(source.source_url)
         ]
+        from applications.services.company_intelligence.pipeline import get_or_create_company_from_job
+        company = get_or_create_company_from_job(posting)
         context.update(
             {
                 "posting": posting,
+                "company": company,
                 "recommendation": recommendation,
                 "application_url": safe_external_job_url(posting.original_url),
                 "saved": SavedJob.objects.filter(
@@ -240,6 +243,10 @@ class JobMatchesRefreshView(LoginRequiredMixin, View):
             result = refresh_for_user(request.user)
         except (CandidateEvidenceError, JobProviderError) as exc:
             messages.error(request, str(exc))
+            return redirect("job_matches")
+        except Exception as exc:
+            logger.exception("Job matches refresh failed")
+            messages.error(request, f"Unable to refresh job matches: {exc}")
             return redirect("job_matches")
         if result.is_demo:
             messages.info(
@@ -474,6 +481,9 @@ class ApiJobRefreshView(LoginRequiredMixin, View):
             result = refresh_for_user(request.user)
         except (CandidateEvidenceError, JobProviderError) as exc:
             return JsonResponse({"error": str(exc)}, status=503)
+        except Exception as exc:
+            logger.exception("Job matches API refresh failed")
+            return JsonResponse({"error": str(exc)}, status=500)
         return JsonResponse(
             {
                 "provider": result.provider,

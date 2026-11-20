@@ -354,10 +354,22 @@ def _job_discovery_beat_schedule(enabled: bool, interval_hours: float) -> dict:
     }
 
 
-CELERY_BEAT_SCHEDULE = _job_discovery_beat_schedule(
-    JOB_DISCOVERY_ENABLED,
-    JOB_DISCOVERY_SCHEDULE_HOURS,
-)
+def _build_celery_beat_schedule() -> dict:
+    schedule = dict(_job_discovery_beat_schedule(JOB_DISCOVERY_ENABLED, JOB_DISCOVERY_SCHEDULE_HOURS))
+    if os.getenv("COMPANY_DISCOVERY_ENABLED", "False").lower() in ("true", "1", "yes"):
+        schedule["scheduled-global-company-discovery"] = {
+            "task": "applications.tasks.scheduled_global_company_discovery_task",
+            "schedule": timedelta(hours=float(os.getenv("COMPANY_DISCOVERY_SCHEDULE_HOURS", "24"))),
+        }
+    if os.getenv("COMPANY_INTELLIGENCE_REFRESH_SCHEDULE_ENABLED", "True").lower() in ("true", "1", "yes"):
+        schedule["scheduled-stale-company-refresh"] = {
+            "task": "applications.tasks.refresh_stale_company_technologies_task",
+            "schedule": timedelta(hours=float(os.getenv("COMPANY_INTELLIGENCE_REFRESH_SCHEDULE_HOURS", "24"))),
+        }
+    return schedule
+
+
+CELERY_BEAT_SCHEDULE = _build_celery_beat_schedule()
 
 # Resume Analysis configuration. The API key is intentionally optional at
 # startup so the rest of the application remains usable when AI is disabled.
@@ -446,6 +458,30 @@ JOB_MATCHING_PROJECTS_WEIGHT = float(
 JOB_MATCHING_EDUCATION_WEIGHT = float(
     os.getenv("JOB_MATCHING_EDUCATION_WEIGHT", "0.10")
 )
+
+# Company Technology Intelligence settings
+COMPANY_INTELLIGENCE_ENABLED = os.getenv(
+    "COMPANY_INTELLIGENCE_ENABLED", "True"
+).lower() in ("true", "1", "yes")
+COMPANY_INTELLIGENCE_GITHUB_TOKEN = os.getenv("COMPANY_INTELLIGENCE_GITHUB_TOKEN")
+COMPANY_INTELLIGENCE_REFRESH_HOURS = float(
+    os.getenv("COMPANY_INTELLIGENCE_REFRESH_HOURS", "168")
+)
+COMPANY_INTELLIGENCE_REQUEST_TIMEOUT = float(
+    os.getenv("COMPANY_INTELLIGENCE_REQUEST_TIMEOUT", "10")
+)
+
+# Global Company Discovery settings
+COMPANY_DISCOVERY_ENABLED = os.getenv(
+    "COMPANY_DISCOVERY_ENABLED", "False"
+).lower() in ("true", "1", "yes")
+COMPANY_DISCOVERY_BATCH_SIZE = int(os.getenv("COMPANY_DISCOVERY_BATCH_SIZE", "25"))
+_company_discovery_countries = os.getenv("COMPANY_DISCOVERY_COUNTRIES", "in,us,gb,de,ca,au,sg")
+COMPANY_DISCOVERY_COUNTRIES = [c.strip() for c in _company_discovery_countries.split(",") if c.strip()]
+WIKIDATA_REQUEST_TIMEOUT = float(os.getenv("WIKIDATA_REQUEST_TIMEOUT", "12"))
+OPENCORPORATES_ENABLED = os.getenv("OPENCORPORATES_ENABLED", "False").lower() in ("true", "1", "yes")
+OPENCORPORATES_API_KEY = os.getenv("OPENCORPORATES_API_KEY", "")
+
 
 # Optional, deployment-owned fetch-time gate. Use ``||`` between regexes or
 # location fragments because commas are valid inside a regex alternation.
