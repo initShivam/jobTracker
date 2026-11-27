@@ -121,8 +121,11 @@ def rebuild_user_recommendations(self, user_id: int):
         )
         raise self.retry(exc=exc, countdown=_retry_delay(self.request.retries))
     finally:
-        if cache.get(lock_key) == lock_token:
-            cache.delete(lock_key)
+        try:
+            if cache.get(lock_key) == lock_token:
+                cache.delete(lock_key)
+        except Exception as exc:
+            logger.warning("Failed to release lock '%s': %s", lock_key, exc)
 
 
 @shared_task(
@@ -230,8 +233,11 @@ def rebuild_all_recommendations(self, cycle_id: str | None = None):
         logger.exception("recommendation rebuild task failed")
         raise self.retry(exc=exc, countdown=_retry_delay(self.request.retries))
     finally:
-        if cache.get(lock_key) == lock_token:
-            cache.delete(lock_key)
+        try:
+            if cache.get(lock_key) == lock_token:
+                cache.delete(lock_key)
+        except Exception as exc:
+            logger.warning("Failed to release lock '%s': %s", lock_key, exc)
 
 
 def _process_batch(user_ids: list[int], counts: dict[str, int]) -> None:
@@ -309,8 +315,11 @@ def research_company_technology_task(self, company_id: int, force: bool = False)
         logger.exception("Company technology research task failed for company %s", company_id)
         raise self.retry(exc=exc, countdown=_retry_delay(self.request.retries))
     finally:
-        if cache.get(lock_key) == lock_token:
-            cache.delete(lock_key)
+        try:
+            if cache.get(lock_key) == lock_token:
+                cache.delete(lock_key)
+        except Exception as exc:
+            logger.warning("Failed to release lock '%s': %s", lock_key, exc)
 
 
 @shared_task(
@@ -352,8 +361,11 @@ def scheduled_global_company_discovery_task(self):
         logger.exception("Scheduled global company discovery failed: %s", exc)
         return {"status": "failed", "error": str(exc)}
     finally:
-        if cache.get(lock_key) == lock_token:
-            cache.delete(lock_key)
+        try:
+            if cache.get(lock_key) == lock_token:
+                cache.delete(lock_key)
+        except Exception as exc:
+            logger.warning("Failed to release lock '%s': %s", lock_key, exc)
 
 
 @shared_task(

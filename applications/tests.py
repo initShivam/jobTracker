@@ -1,6 +1,7 @@
 import datetime
 import io
 import json
+from django import forms
 from django.test import TestCase, Client
 from django.test import override_settings
 from django.contrib.auth.models import User
@@ -15,6 +16,8 @@ from pypdf import PdfWriter
 
 from applications.forms import ResumeAnalysisForm
 from applications.models import JobApplication, ResumeAnalysis
+from applications.storage import PrivateAnalysisStorage
+from applications.validators import validate_resume_upload
 from applications.services.resume_ai import (
     AIConfigurationError,
     AIServiceError,
@@ -895,3 +898,118 @@ class ResumeAnalysisFlowTest(TestCase):
         )
         self.assertTrue(ResumeAnalysis.objects.filter(pk=analysis.pk).exists())
         analysis.delete()
+
+
+class PrivateResumeStorageSecurityTests(TestCase):
+    """Test security, validation, and durability behaviors for private resume storage."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="storage_user", password="Password123!")
+        self.client = _https_client()
+        self.client.login(username="storage_user", password="Password123!")
+
+    def test_resume_download_storage_error_returns_404(self):
+        app = JobApplication.objects.create(
+            user=self.user,
+            company="CloudCo",
+            role="DevOps",
+            status="Applied",
+            applied_date=datetime.date.today(),
+            resume="resumes/missing_file.pdf",
+        )
+        url = reverse("resume_download", kwargs={"pk": app.pk})
+        with patch.object(app.resume, "open", side_effect=OSError("Storage backend timeout")):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 404)
+
+    def test_storage_url_always_raises_value_error(self):
+        storage = PrivateAnalysisStorage()
+        with self.assertRaises(ValueError):
+            storage.url("test_resume.pdf")
+
+    def test_storage_generate_presigned_url_supported(self):
+        storage = PrivateAnalysisStorage()
+        with patch.object(storage.backend, "url", return_value="https://bucket.s3.amazonaws.com/test.pdf?sig=123"):
+            presigned = storage.generate_presigned_url("test.pdf", expire=600)
+            self.assertEqual(presigned, "https://bucket.s3.amazonaws.com/test.pdf?sig=123")
+
+    def test_storage_generate_presigned_url_unsupported(self):
+        storage = PrivateAnalysisStorage()
+        with patch.object(storage, "backend", spec=[]):
+            with self.assertRaises(NotImplementedError):
+                storage.generate_presigned_url("test.pdf")
+
+    def test_storage_delete_handles_exceptions_gracefully(self):
+        storage = PrivateAnalysisStorage()
+        with patch.object(storage.backend, "delete", side_effect=OSError("S3 Network error")):
+            result = storage.delete("nonexistent_key.pdf")
+            self.assertFalse(result)
+
+    def test_validate_resume_upload_path_traversal_rejected(self):
+        traversal_file = SimpleUploadedFile(
+            "test.pdf",
+            b"%PDF-1.4 test content",
+            content_type="application/pdf",
+        )
+        traversal_file._name = "../../etc/passwd.pdf"
+        with self.assertRaises(forms.ValidationError) as ctx:
+            validate_resume_upload(traversal_file)
+        self.assertIn("unsafe path traversal", str(ctx.exception))
+
+    def test_validate_resume_upload_null_bytes_rejected(self):
+        null_byte_file = SimpleUploadedFile(
+            "resume\x00.pdf",
+            b"%PDF-1.4 test content",
+            content_type="application/pdf",
+        )
+        with self.assertRaises(forms.ValidationError) as ctx:
+            validate_resume_upload(null_byte_file)
+        self.assertIn("invalid or unsafe characters", str(ctx.exception))
+
+    def test_validate_resume_upload_disallowed_mime_rejected(self):
+        html_file = SimpleUploadedFile(
+            "cv.pdf",
+            b"%PDF-1.4 test",
+            content_type="text/html",
+        )
+        with self.assertRaises(forms.ValidationError) as ctx:
+            validate_resume_upload(html_file)
+        self.assertIn("format is not permitted", str(ctx.exception))
+
+    def test_validate_resume_upload_empty_file_rejected(self):
+        empty_file = SimpleUploadedFile(
+            "empty.pdf",
+            b"",
+            content_type="application/pdf",
+        )
+        with self.assertRaises(forms.ValidationError) as ctx:
+            validate_resume_upload(empty_file)
+        self.assertIn("file is empty", str(ctx.exception))
+
+    def test_s3_backend_configuration_parameters(self):
+        mock_backend_class = Mock()
+        with override_settings(
+            PRIVATE_RESUME_STORAGE_BACKEND="storages.backends.s3boto3.S3Boto3Storage",
+            AWS_STORAGE_BUCKET_NAME="my-job-tracker-resumes",
+            AWS_ACCESS_KEY_ID="test-access-key",
+            AWS_SECRET_ACCESS_KEY="test-secret-key",
+            AWS_S3_REGION_NAME="ap-south-1",
+            AWS_S3_ENDPOINT_URL="https://s3.ap-south-1.amazonaws.com",
+            AWS_S3_SIGNATURE_VERSION="s3v4",
+            AWS_DEFAULT_ACL=None,
+            PRIVATE_RESUME_SIGNED_URL_EXPIRY_SECONDS=600,
+        ):
+            with patch("applications.storage.import_string", return_value=mock_backend_class):
+                PrivateAnalysisStorage()
+                mock_backend_class.assert_called_once()
+                kwargs = mock_backend_class.call_args.kwargs
+                self.assertEqual(kwargs.get("bucket_name"), "my-job-tracker-resumes")
+                self.assertEqual(kwargs.get("access_key"), "test-access-key")
+                self.assertEqual(kwargs.get("secret_key"), "test-secret-key")
+                self.assertEqual(kwargs.get("region_name"), "ap-south-1")
+                self.assertEqual(kwargs.get("endpoint_url"), "https://s3.ap-south-1.amazonaws.com")
+                self.assertEqual(kwargs.get("signature_version"), "s3v4")
+                self.assertFalse(kwargs.get("file_overwrite"))
+                self.assertTrue(kwargs.get("querystring_auth"))
+                self.assertEqual(kwargs.get("querystring_expire"), 600)
+

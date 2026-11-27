@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth import get_user_model
+from django.core.exceptions import SuspiciousFileOperation
 from django.db.models import Count, Q
 from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponseNotAllowed, JsonResponse
@@ -423,8 +424,13 @@ def resume_download_view(request, pk):
     filename = os.path.basename(application.resume.name)
     # Force a safe, browser-neutral Content-Type regardless of file extension so
     # that a maliciously renamed file (e.g. .html → .pdf) is never rendered inline.
+    try:
+        resume_file = application.resume.open("rb")
+    except (OSError, ValueError, SuspiciousFileOperation):
+        raise Http404("Resume not found or could not be accessed.") from None
+
     response = FileResponse(
-        application.resume.open("rb"),
+        resume_file,
         as_attachment=True,
         content_type="application/octet-stream",
     )

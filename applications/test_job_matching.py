@@ -68,7 +68,10 @@ def _record(
     description="Python backend work",
     source_name="Test source",
     company_name="Example Co",
+    posted_at=None,
 ):
+    if posted_at is None:
+        posted_at = timezone.now() - datetime.timedelta(days=2)
     return JobRecord(
         source_name=source_name,
         source_job_id=source_id,
@@ -79,7 +82,7 @@ def _record(
         location="India",
         country="in",
         work_mode="remote",
-        posted_at=datetime.datetime(2026, 10, 23, tzinfo=datetime.timezone.utc),
+        posted_at=posted_at,
     )
 
 
@@ -571,9 +574,9 @@ class JobMatchingServiceTest(TestCase):
         self.assertTrue(any("Greenhouse is not configured" in error for error in errors))
 
     def test_reference_style_prefilter_is_opt_in_and_drops_title_location_and_stale_jobs(self):
-        now = datetime.datetime.now(datetime.timezone.utc)
+        now = timezone.now()
         records = (
-            _record(),
+            _record(posted_at=now - datetime.timedelta(days=2)),
             JobRecord(
                 source_name="Test source",
                 source_job_id="senior",
@@ -594,7 +597,7 @@ class JobMatchingServiceTest(TestCase):
                 original_url="https://jobs.example.test/stale",
                 location="India",
                 country="in",
-                posted_at=now - datetime.timedelta(days=40),
+                posted_at=now - datetime.timedelta(days=45),
             ),
         )
         kept, stats = prefilter_records(

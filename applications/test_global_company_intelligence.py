@@ -15,6 +15,7 @@ from decimal import Decimal
 import json
 import socket
 from unittest.mock import MagicMock, patch
+from urllib3.connection import HTTPConnection
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
@@ -378,4 +379,50 @@ class GlobalCompanyIntelligenceUnitTests(TestCase):
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0].canonical_technology_name, "Python")
         mock_safe_fetch.assert_called()
+
+    def test_ssrf_connection_blocks_private_peer_ip_on_connect(self):
+        from applications.services.company_intelligence.security import SSRFHTTPConnection
+        conn = SSRFHTTPConnection(host="example.com", port=80)
+        mock_sock = MagicMock()
+        mock_sock.getpeername.return_value = ("169.254.169.254", 80)
+        with patch.object(HTTPConnection, "_new_conn", return_value=mock_sock):
+            with self.assertRaises(SSRFSecurityError) as ctx:
+                conn._new_conn()
+            self.assertIn("forbidden network", str(ctx.exception))
+            mock_sock.close.assert_called_once()
+
+    def test_ssrf_connection_allows_public_peer_ip(self):
+        from applications.services.company_intelligence.security import SSRFHTTPConnection
+        conn = SSRFHTTPConnection(host="example.com", port=80)
+        mock_sock = MagicMock()
+        mock_sock.getpeername.return_value = ("93.184.216.34", 80)
+        with patch.object(HTTPConnection, "_new_conn", return_value=mock_sock):
+            returned_sock = conn._new_conn()
+            self.assertEqual(returned_sock, mock_sock)
+
+    def test_safe_fetch_url_blocks_unsupported_schemes(self):
+        for bad_url in ("ftp://files.example.com", "file:///etc/passwd", "gopher://gopher.example.com"):
+            with self.assertRaises(SSRFSecurityError) as ctx:
+                safe_fetch_url(bad_url)
+            self.assertIn("Unsupported protocol scheme", str(ctx.exception))
+
+    def test_safe_fetch_url_blocks_cloud_metadata_ipv6(self):
+        self.assertFalse(is_ip_allowed("fd00:ec2::254"))
+        self.assertFalse(is_ip_allowed("::1"))
+        self.assertFalse(is_ip_allowed("fe80::1"))
+
+    @patch("applications.services.company_intelligence.security.validate_hostname_safe")
+    @patch("requests.Session.get")
+    def test_safe_fetch_url_blocks_excessive_redirects(self, mock_get, mock_val):
+        mock_val.return_value = "93.184.216.34"
+        redirect_resp = MagicMock()
+        redirect_resp.is_redirect = True
+        redirect_resp.status_code = 302
+        redirect_resp.headers = {"Location": "http://example.com/redirect"}
+        mock_get.return_value = redirect_resp
+
+        with self.assertRaises(SSRFSecurityError) as ctx:
+            safe_fetch_url("http://example.com/loop", max_redirects=2)
+        self.assertIn("Too many redirects", str(ctx.exception))
+
 

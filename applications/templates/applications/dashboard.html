@@ -335,10 +335,14 @@
 </div>
 
 <!-- Scripts for interactive Chart.js rendering -->
+{{ chart_labels|json_script:"dashboard-chart-labels" }}
+{{ chart_values|json_script:"dashboard-chart-values" }}
 <script>
   document.addEventListener("DOMContentLoaded", function () {
-    const labels = {{ chart_labels|safe }};
-    const values = {{ chart_values|safe }};
+    const labelsElement = document.getElementById("dashboard-chart-labels");
+    const valuesElement = document.getElementById("dashboard-chart-values");
+    const labels = labelsElement ? JSON.parse(labelsElement.textContent) : [];
+    const values = valuesElement ? JSON.parse(valuesElement.textContent) : [];
 
     if (!labels || labels.length === 0) return;
 

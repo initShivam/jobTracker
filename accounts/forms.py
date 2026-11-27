@@ -198,6 +198,14 @@ class ProfileResumeReviewForm(forms.Form):
                     "sensitive": name in {"phone_number", "address", "linkedin", "github", "portfolio", "other_links"},
                 })
 
+    def clean_email(self):
+        value = self.cleaned_data.get("email", "").strip()
+        if not value:
+            return ""
+        if User.objects.filter(email__iexact=value).exclude(pk=self.user.pk).exists():
+            raise forms.ValidationError("An account with this email already exists.")
+        return value
+
     def clean_phone_number(self):
         value = self.cleaned_data.get("phone_number", "").strip()
         if not value:

@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.views import View
 from django.views.generic import FormView, TemplateView
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .forms import JobMatchesFilterForm, JobPreferenceForm
 from .models import (
@@ -412,7 +413,14 @@ class ApiJobSaveView(LoginRequiredMixin, View):
         else:
             payload = {"saved": True, "job_id": posting.pk}
         if "text/html" in request.headers.get("Accept", ""):
-            return redirect(request.META.get("HTTP_REFERER") or "job_matches")
+            referer = request.META.get("HTTP_REFERER")
+            if referer and url_has_allowed_host_and_scheme(
+                referer,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(referer)
+            return redirect("job_matches")
         return JsonResponse(payload)
 
 

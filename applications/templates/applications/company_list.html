@@ -247,6 +247,16 @@ document.addEventListener("DOMContentLoaded", function() {
     if (e.key === "Enter") performSearch();
   });
 
+  function escapeHtml(str) {
+    if (!str) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   async function performSearch() {
     const q = searchInput.value.trim();
     if (!q) return;
@@ -267,29 +277,34 @@ document.addEventListener("DOMContentLoaded", function() {
       loading.classList.add("hidden");
 
       if (!data.candidates || data.candidates.length === 0) {
-        resultsDiv.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">No candidates found for '${q}'.</p>`;
+        resultsDiv.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">No candidates found for '${escapeHtml(q)}'.</p>`;
         return;
       }
 
       data.candidates.forEach((c) => {
         const card = document.createElement("div");
         card.className = "p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 flex items-center justify-between";
+        const safeName = escapeHtml(c.name);
+        const safeCountry = c.country ? `(${escapeHtml(c.country)})` : "";
+        const safeDomain = escapeHtml(c.domain || c.website || "No official website listed");
+        const safeDesc = c.description ? escapeHtml(c.description) : "";
+        const localBadge = c.is_local ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 font-medium">In Directory</span>` : "";
+        const actionHtml = c.is_local
+          ? `<a href="/companies/${encodeURIComponent(c.local_company_id)}/" class="px-3 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-md hover:bg-slate-300">View</a>`
+          : `<button type="button" class="import-candidate-btn px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-md">Import & Research</button>`;
+
         card.innerHTML = `
           <div>
             <div class="flex items-center gap-2">
-              <span class="font-bold text-sm text-slate-900 dark:text-white">${c.name}</span>
-              ${c.country ? `<span class="text-xs text-slate-500">(${c.country})</span>` : ""}
-              ${c.is_local ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 font-medium">In Directory</span>` : ""}
+              <span class="font-bold text-sm text-slate-900 dark:text-white">${safeName}</span>
+              ${safeCountry ? `<span class="text-xs text-slate-500">${safeCountry}</span>` : ""}
+              ${localBadge}
             </div>
-            <p class="text-xs text-slate-500">${c.domain || c.website || "No official website listed"}</p>
-            ${c.description ? `<p class="text-xs text-slate-400 mt-1 line-clamp-1">${c.description}</p>` : ""}
+            <p class="text-xs text-slate-500">${safeDomain}</p>
+            ${safeDesc ? `<p class="text-xs text-slate-400 mt-1 line-clamp-1">${safeDesc}</p>` : ""}
           </div>
           <div>
-            ${
-              c.is_local
-                ? `<a href="/companies/${c.local_company_id}/" class="px-3 py-1.5 text-xs font-semibold bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 rounded-md hover:bg-slate-300">View</a>`
-                : `<button type="button" class="import-candidate-btn px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-md">Import & Research</button>`
-            }
+            ${actionHtml}
           </div>
         `;
 
@@ -327,7 +342,7 @@ document.addEventListener("DOMContentLoaded", function() {
       });
     } catch (err) {
       loading.classList.add("hidden");
-      resultsDiv.innerHTML = `<p class="text-xs text-red-500 text-center py-4">Error searching external sources: ${err}</p>`;
+      resultsDiv.innerHTML = `<p class="text-xs text-red-500 text-center py-4">Error searching external sources: ${escapeHtml(err.message || String(err))}</p>`;
     }
   }
 });
