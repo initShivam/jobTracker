@@ -75,3 +75,39 @@ class SecurityFixesTest(TestCase):
             suggestions={"email": "alice@example.com"},
         )
         self.assertTrue(form.is_valid())
+
+    def test_company_import_handles_broker_offline_gracefully(self):
+        """When Redis/Celery is offline or raises, company import must succeed and return valid JSON."""
+        from unittest.mock import patch
+        import json
+
+        import_url = reverse("api_companies_import")
+        candidate_data = {
+            "name": "Acme Innovations",
+            "domain": "acmeinnovations.com",
+            "country": "IN",
+            "external_id": "Q999999",
+            "source": "wikidata",
+        }
+
+        with patch(
+            "applications.company_views.research_company_technology_task.delay",
+            side_effect=Exception("Redis connection refused on localhost:6379"),
+        ):
+            response = self.client.post(
+                import_url,
+                data=json.dumps(candidate_data),
+                content_type="application/json",
+            )
+            self.assertEqual(response.status_code, 201)
+            data = response.json()
+            self.assertEqual(data.get("status"), "imported")
+            self.assertEqual(data.get("research_status"), "offline")
+            self.assertIsNotNone(data.get("company_id"))
+
+    def test_company_list_sets_csrf_cookie(self):
+        """CompanyListView must ensure the CSRF cookie is set on GET requests."""
+        response = self.client.get(reverse("company_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("csrftoken", response.cookies)
+

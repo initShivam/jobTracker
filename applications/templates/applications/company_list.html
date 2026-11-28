@@ -69,6 +69,7 @@
   <!-- On-Demand External Search Modal -->
   <div id="external-search-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl max-w-2xl w-full mx-4 p-6 overflow-hidden">
+      <input type="hidden" id="csrf-token-val" value="{{ csrf_token }}">
       <div class="flex justify-between items-center mb-4">
         <div>
           <h3 class="text-lg font-bold text-slate-900 dark:text-white">Search Global Company Directory</h3>
@@ -234,7 +235,14 @@ document.addEventListener("DOMContentLoaded", function() {
     }
     return cookieValue;
   }
-  const csrftoken = getCookie('csrftoken');
+
+  function getCsrfToken() {
+    const fromEl = document.getElementById('csrf-token-val')?.value;
+    if (fromEl && fromEl !== 'NOTPROVIDED' && fromEl !== '') return fromEl;
+    const cookieVal = getCookie('csrftoken');
+    if (cookieVal) return cookieVal;
+    return '{{ csrf_token }}';
+  }
 
   openBtn.addEventListener("click", () => {
     modal.classList.remove("hidden");
@@ -269,10 +277,21 @@ document.addEventListener("DOMContentLoaded", function() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-CSRFToken": csrftoken,
+          "X-CSRFToken": getCsrfToken(),
         },
         body: JSON.stringify({ query: q }),
       });
+
+      if (!res.ok) {
+        const text = await res.text();
+        let msg = `Server error (${res.status})`;
+        try {
+          const errJson = JSON.parse(text);
+          if (errJson.error || errJson.message) msg = errJson.error || errJson.message;
+        } catch (_) {}
+        throw new Error(msg);
+      }
+
       const data = await res.json();
       loading.classList.add("hidden");
 
@@ -318,10 +337,21 @@ document.addEventListener("DOMContentLoaded", function() {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",
-                  "X-CSRFToken": csrftoken,
+                  "X-CSRFToken": getCsrfToken(),
                 },
                 body: JSON.stringify(c),
               });
+
+              if (!impRes.ok) {
+                const text = await impRes.text();
+                let msg = `Server error (${impRes.status})`;
+                try {
+                  const errJson = JSON.parse(text);
+                  if (errJson.error || errJson.message) msg = errJson.error || errJson.message;
+                } catch (_) {}
+                throw new Error(msg);
+              }
+
               const impData = await impRes.json();
               if (impData.company_id) {
                 window.location.href = `/companies/${impData.company_id}/`;
@@ -331,7 +361,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 btn.textContent = "Retry Import";
               }
             } catch (err) {
-              alert("Error importing candidate: " + err);
+              alert("Error importing candidate: " + (err.message || err));
               btn.disabled = false;
               btn.textContent = "Import & Research";
             }

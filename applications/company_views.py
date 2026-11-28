@@ -38,8 +38,28 @@ from applications.services.company_intelligence.pipeline import (
     research_company,
 )
 from applications.tasks import research_company_technology_task
+import logging
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import ensure_csrf_cookie
+
+logger = logging.getLogger(__name__)
 
 
+def _safe_queue_company_research(company_id: int, force: bool = False) -> str:
+    """Queue research task asynchronously if broker is up, otherwise record offline status."""
+    try:
+        research_company_technology_task.delay(company_id, force=force)
+        return "queued"
+    except Exception as exc:
+        logger.warning(
+            "Could not enqueue background research for company %s (broker may be offline): %s",
+            company_id,
+            exc,
+        )
+        return "offline"
+
+
+@method_decorator(ensure_csrf_cookie, name="dispatch")
 class CompanyListView(LoginRequiredMixin, View):
     """HTML list view for exploring global companies and their technology intelligence."""
 
@@ -116,7 +136,7 @@ class CompanyDetailView(LoginRequiredMixin, View):
 
         # Trigger research asynchronously if never researched
         if not company.last_researched_at:
-            research_company_technology_task.delay(company.pk)
+            _safe_queue_company_research(company.pk)
 
         comp_techs = (
             CompanyTechnology.objects.filter(company=company)
@@ -427,15 +447,15 @@ class ApiCompanyImportView(LoginRequiredMixin, View):
             }, status=409)
 
         company_id = result.get("company_id")
-        # Enqueue background technology and facts research
-        research_company_technology_task.delay(company_id)
+        # Enqueue background technology and facts research safely
+        research_status = _safe_queue_company_research(company_id)
 
         return JsonResponse({
             "status": "imported",
             "action": result.get("action"),
             "company_id": company_id,
             "company_name": result.get("name"),
-            "research_status": "queued",
+            "research_status": research_status,
         }, status=201 if result.get("action") == "created" else 200)
 
 
@@ -448,11 +468,11 @@ class ApiCompanyResearchView(LoginRequiredMixin, View):
     def post(self, request, pk: int, *args, **kwargs):
         company = get_object_or_404(Company, pk=pk)
         force = request.POST.get("force", "false").lower() in ("true", "1")
-        research_company_technology_task.delay(company.pk, force=force)
+        research_status = _safe_queue_company_research(company.pk, force=force)
         return JsonResponse({
-            "status": "queued",
+            "status": research_status,
             "company_id": company.pk,
-            "message": f"Background research queued for {company.name}",
+            "message": f"Background research queued for {company.name}" if research_status == "queued" else f"Research could not be queued immediately for {company.name}. You can trigger a direct refresh.",
         })
 
 
@@ -545,7 +565,7 @@ class ApiCompanyFromJobView(LoginRequiredMixin, View):
         company = get_or_create_company_from_job(posting)
 
         if not company.last_researched_at:
-            research_company_technology_task.delay(company.pk)
+            _safe_queue_company_research(company.pk)
 
         comp_techs = (
             CompanyTechnology.objects.filter(company=company)
