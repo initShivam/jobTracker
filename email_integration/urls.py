@@ -1,6 +1,7 @@
 from django.urls import path
 from .views import (
     EmailDashboardView,
+    EmailReprocessView,
     EmailReviewActionView,
     EmailSyncNowView,
     GmailCallbackView,
@@ -17,4 +18,6 @@ urlpatterns = [
     path("disconnect/", GmailDisconnectView.as_view(), name="disconnect"),
     path("sync-now/", EmailSyncNowView.as_view(), name="sync_now"),
     path("review/<int:pk>/", EmailReviewActionView.as_view(), name="review_action"),
+    path("reprocess/<int:pk>/", EmailReprocessView.as_view(), name="reprocess_email"),
+    path("reprocess/all/", EmailReprocessView.as_view(), name="reprocess_all"),
 ]

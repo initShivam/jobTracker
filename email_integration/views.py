@@ -323,3 +323,69 @@ class EmailReviewActionView(LoginRequiredMixin, View):
 
         messages.warning(request, "Unknown action.")
         return redirect("email_integration:dashboard")
+
+
+class EmailReprocessView(LoginRequiredMixin, View):
+    """Allows retrying/reprocessing of ignored or failed emails with updated classification rules."""
+
+    def post(self, request, pk=None, *args, **kwargs):
+        if pk is None or str(pk).lower() == "all":
+            # Bulk reprocess all ignored or failed emails for user
+            ignored_emails = ProcessedEmail.objects.filter(
+                email_account__user=request.user,
+                processing_status__in=["ignored", "failed"],
+            ).select_related("email_account")
+
+            count = 0
+            created_apps = 0
+            updates = 0
+            for proc in ignored_emails:
+                res = EmailSyncService.reprocess_processed_email(proc)
+                count += 1
+                created_apps += res.get("applications_created", 0)
+                updates += res.get("updates_detected", 0)
+
+            if count > 0:
+                messages.success(
+                    request,
+                    f"Reprocessed {count} emails: {created_apps} applications created, {updates} updates detected.",
+                )
+            else:
+                messages.info(request, "No ignored or failed emails to reprocess.")
+            return redirect("email_integration:dashboard")
+
+        processed_email = get_object_or_404(
+            ProcessedEmail,
+            pk=pk,
+            email_account__user=request.user,
+        )
+
+        result = EmailSyncService.reprocess_processed_email(processed_email)
+        status = result.get("processing_status")
+        company = result.get("detected_company")
+        role = result.get("detected_role")
+
+        if result.get("applications_created", 0) > 0:
+            messages.success(
+                request,
+                f"Successfully reprocessed! Created new job application for {company or 'Company'} - {role or 'Role'}.",
+            )
+        elif result.get("updates_detected", 0) > 0:
+            messages.success(
+                request,
+                f"Successfully reprocessed! Attached email event to existing application for {company or 'Company'}.",
+            )
+        elif status == "review_required":
+            messages.warning(
+                request,
+                f"Email reprocessed and queued in Review Required: {result.get('processing_error') or 'Needs user confirmation'}.",
+            )
+        elif status == "ignored":
+            messages.info(
+                request,
+                f"Email reprocessed: Ignored ({result.get('processing_error') or 'Not recognized as job application'}).",
+            )
+        else:
+            messages.info(request, f"Email reprocessed with status: {status}.")
+
+        return redirect("email_integration:dashboard")

@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 from django.conf import settings
 from .email_classifier import EVENT_TYPES, RuleBasedClassifier
 from .email_normalizer import NormalizedEmail
+from .status_mapper import StatusMapper
 
 logger = logging.getLogger(__name__)
 
@@ -23,10 +24,13 @@ Output ONLY valid JSON matching this schema:
 {
   "is_job_related": true/false,
   "is_application_event": true/false,
-  "event_type": "APPLICATION_CONFIRMATION" | "APPLICATION_UNDER_REVIEW" | "SHORTLISTED" | "ASSESSMENT_INVITATION" | "INTERVIEW_INVITATION" | "INTERVIEW_UPDATE" | "REJECTION" | "OFFER" | "WITHDRAWAL" | "APPLICATION_UPDATE" | "JOB_ALERT" | "MARKETING" | "UNKNOWN",
+  "event_type": "APPLICATION_SUBMITTED" | "APPLICATION_CONFIRMATION" | "APPLICATION_UNDER_REVIEW" | "SHORTLISTED" | "ASSESSMENT_INVITATION" | "INTERVIEW_INVITATION" | "INTERVIEW_UPDATE" | "REJECTION" | "OFFER" | "WITHDRAWAL" | "APPLICATION_UPDATE" | "JOB_ALERT" | "MARKETING" | "UNRELATED_NOTIFICATION" | "UNKNOWN",
   "company_name": "Company Name" or null,
   "job_role": "Job Title" or null,
+  "job_title": "Job Title" or null,
   "source_platform": "LinkedIn" | "Indeed" | "Naukri" | "Company Website" | "Other" or null,
+  "source": "LinkedIn" | "Indeed" | "Naukri" | "Company Website" | "Other" or null,
+  "application_status": "APPLIED" or null,
   "application_date": "YYYY-MM-DD" or null,
   "job_location": "Location" or null,
   "job_url": "https://..." or null,
@@ -49,14 +53,18 @@ class JobDataExtractor:
         # 1. Check rule-based pre-classifier
         fast_event, fast_conf, fast_reason = RuleBasedClassifier.classify(email)
 
-        if fast_event in ("JOB_ALERT", "MARKETING"):
+        if fast_event in ("JOB_ALERT", "MARKETING", "UNRELATED_NOTIFICATION"):
+            source = cls._detect_source_platform(email)
             return {
                 "is_job_related": fast_event == "JOB_ALERT",
                 "is_application_event": False,
                 "event_type": fast_event,
                 "company_name": None,
                 "job_role": None,
-                "source_platform": cls._detect_source_platform(email),
+                "job_title": None,
+                "application_status": None,
+                "source": source,
+                "source_platform": source,
                 "application_date": None,
                 "job_location": None,
                 "job_url": None,
@@ -170,10 +178,13 @@ class JobDataExtractor:
             "event_type": event_type,
             "company_name": company_name,
             "job_role": job_role,
+            "job_title": job_role,
+            "application_status": "APPLIED" if event_type in ("APPLICATION_CONFIRMATION", "APPLICATION_SUBMITTED") else (StatusMapper.map_event_to_status(event_type) or "Applied"),
+            "source": source_platform or "Other",
             "source_platform": source_platform or "Other",
             "application_date": app_date or (email.received_at.strftime("%Y-%m-%d") if email.received_at else None),
             "job_location": (data.get("job_location") or "")[:150],
-            "job_url": (data.get("job_url") or "")[:500],
+            "job_url": (data.get("job_url") or None),
             "recruiter_name": (data.get("recruiter_name") or "")[:150],
             "interview_date": interview_date,
             "interview_time": (data.get("interview_time") or "")[:20],
@@ -185,14 +196,17 @@ class JobDataExtractor:
     @classmethod
     def _detect_source_platform(cls, email: NormalizedEmail) -> str:
         """Heuristically identify the job board source from sender address or headers."""
-        sender_lower = email.sender_email.lower()
-        if "linkedin.com" in sender_lower:
+        sender_lower = (email.sender_email or "").lower()
+        sender_name_lower = (email.sender_name or "").lower()
+        combined = f"{sender_lower} {sender_name_lower}"
+
+        if "linkedin" in combined:
             return "LinkedIn"
-        if "indeed.com" in sender_lower or "indeedemail.com" in sender_lower:
+        if "indeed" in combined:
             return "Indeed"
-        if "naukri.com" in sender_lower:
+        if "naukri" in combined:
             return "Naukri"
-        if "greenhouse.io" in sender_lower or "lever.co" in sender_lower or "ashbyhq.com" in sender_lower or "workday.com" in sender_lower:
+        if any(ats in combined for ats in ("greenhouse", "lever", "ashby", "workday", "smartrecruiters", "jobvite", "bamboohr", "taleo", "icims")):
             return "Company Website"
         return "Other"
 
@@ -239,7 +253,12 @@ class JobDataExtractor:
                 role = left.strip()
             else:
                 # If left has status keywords, company is right; otherwise left is company, right is role
-                cleaned_left = re.sub(r"^(?:application\s+(?:submitted|received|confirmation)\s*:?)\s*", "", left, flags=re.IGNORECASE).strip()
+                cleaned_left = re.sub(
+                    r"^(?:(?:invitation\s+to\s+(?:an?\s+)?interview|interview\s+invitation|interview\s+with|application\s+(?:submitted|received|confirmation))\s*:?)\s*",
+                    "",
+                    left,
+                    flags=re.IGNORECASE,
+                ).strip()
                 if cleaned_left:
                     company = cleaned_left
                     role = right.strip()
@@ -267,10 +286,10 @@ class JobDataExtractor:
                 role = m.group(2).strip()
                 role = re.sub(r"\s+(?:was|has\s+been)\s+(?:submitted|received|sent).*$", "", role, flags=re.IGNORECASE).strip()
 
-        # Pattern 1C: "Successfully applied to [Company] for/as [Role]"
+        # Pattern 1C: "Successfully applied to/for [Company] for/as [Role]"
         if not (company and role):
             m_succ = re.search(
-                r"successfully\s+applied\s+to\s+([A-Za-z0-9\s.,&'-]+?)\s+(?:for|as)\s+([A-Za-z0-9\s.,&'-]+)",
+                r"(?:you\s+)?successfully\s+applied\s+(?:to|for)\s+([A-Za-z0-9\s.,&'-]+?)\s+(?:for|as)\s+([A-Za-z0-9\s.,&'-]+)",
                 sub,
                 re.IGNORECASE,
             )
@@ -366,6 +385,7 @@ class JobDataExtractor:
 
         is_app = event in (
             "APPLICATION_CONFIRMATION",
+            "APPLICATION_SUBMITTED",
             "APPLICATION_UNDER_REVIEW",
             "SHORTLISTED",
             "ASSESSMENT_INVITATION",
@@ -376,19 +396,22 @@ class JobDataExtractor:
         )
 
         return {
-            "is_job_related": event != "UNKNOWN",
+            "is_job_related": event not in ("UNKNOWN", "MARKETING", "UNRELATED_NOTIFICATION"),
             "is_application_event": is_app,
             "event_type": event,
             "company_name": company,
             "job_role": role,
+            "job_title": role,
+            "application_status": "APPLIED" if event in ("APPLICATION_CONFIRMATION", "APPLICATION_SUBMITTED") else (StatusMapper.map_event_to_status(event) or "Applied"),
+            "source": source_platform,
             "source_platform": source_platform,
             "application_date": email.received_at.strftime("%Y-%m-%d") if email.received_at else None,
             "job_location": "",
-            "job_url": job_url,
+            "job_url": job_url or None,
             "recruiter_name": email.sender_name if is_app else "",
             "interview_date": None,
             "interview_time": "",
             "application_reference": "",
-            "confidence": confidence if confidence > 0 else 0.75,
+            "confidence": confidence if confidence > 0 else 0.85,
             "evidence": [reason] if reason else ["Heuristic extraction"],
         }

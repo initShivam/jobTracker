@@ -8,6 +8,7 @@ logger = logging.getLogger(__name__)
 # Supported Event Types
 EVENT_TYPES = [
     "APPLICATION_CONFIRMATION",
+    "APPLICATION_SUBMITTED",
     "APPLICATION_UNDER_REVIEW",
     "SHORTLISTED",
     "ASSESSMENT_INVITATION",
@@ -19,6 +20,7 @@ EVENT_TYPES = [
     "APPLICATION_UPDATE",
     "JOB_ALERT",
     "MARKETING",
+    "UNRELATED_NOTIFICATION",
     "UNKNOWN",
 ]
 
@@ -50,14 +52,30 @@ MARKETING_PATTERNS = [
     re.compile(r"\bblack\s+friday\b", re.IGNORECASE),
 ]
 
+# Unrelated platform notifications (LinkedIn network updates, profile views, connection requests)
+UNRELATED_NOTIFICATION_PATTERNS = [
+    re.compile(r"\b(?:who\s+)?viewed\s+your\s+profile\b", re.IGNORECASE),
+    re.compile(r"\binvitation\s+to\s+connect\b", re.IGNORECASE),
+    re.compile(r"\binvited\s+you\s+to\s+connect\b", re.IGNORECASE),
+    re.compile(r"\bpeople\s+you\s+may\s+know\b", re.IGNORECASE),
+    re.compile(r"\bcelebrate\s+.*\s+work\s+anniversary\b", re.IGNORECASE),
+    re.compile(r"\bcongratulate\s+.*\s+on\b", re.IGNORECASE),
+    re.compile(r"\bjoin\s+your\s+network\b", re.IGNORECASE),
+    re.compile(r"\bnew\s+message\s+from\b", re.IGNORECASE),
+    re.compile(r"\bsecurity\s+alert\b", re.IGNORECASE),
+    re.compile(r"\bverify\s+your\s+email\b", re.IGNORECASE),
+]
+
 CONFIRMATION_PATTERNS = [
     re.compile(r"\bthank\s+you\s+for\s+(?:your\s+application|applying|submitting\s+your\s+application)\b", re.IGNORECASE),
-    re.compile(r"\byour\s+application\s+(?:was\s+sent|has\s+been\s+sent|is\s+sent|was\s+submitted|has\s+been\s+submitted|was\s+received|has\s+been\s+received|was\s+delivered)\b", re.IGNORECASE),
-    re.compile(r"\b(?:we\s+have|we've)\s+received\s+your\s+application\b", re.IGNORECASE),
+    re.compile(r"\byour\s+application\s+(?:was\s+sent|has\s+been\s+sent|is\s+sent|was\s+submitted|has\s+been\s+submitted|was\s+received|has\s+been\s+received|was\s+delivered|was\s+successful)\b", re.IGNORECASE),
+    re.compile(r"\byour\s+application\s+to\s+[A-Za-z0-9\s.,&'-]+?\s+was\s+successful\b", re.IGNORECASE),
+    re.compile(r"\b(?:we\s+have|we've|we)\s+received\s+your\s+application\b", re.IGNORECASE),
     re.compile(r"\bapplication\s+(?:was\s+sent|has\s+been\s+sent|sent|submitted|received|confirmation|confirmed|acknowledged)\b", re.IGNORECASE),
-    re.compile(r"\bsuccessfully\s+applied(?:\s+to)?\b", re.IGNORECASE),
-    re.compile(r"\byou(?:'ve|\s+have)?\s+applied\s+to\b", re.IGNORECASE),
+    re.compile(r"\b(?:you\s+)?successfully\s+applied\s+(?:for|to)\b", re.IGNORECASE),
+    re.compile(r"\byou(?:'ve|\s+have)?\s+applied\s+(?:for|to)\b", re.IGNORECASE),
     re.compile(r"\bconfirmation\s+of\s+your\s+application\b", re.IGNORECASE),
+    re.compile(r"\bapplication\s+for\s+[A-Za-z0-9\s.,&'-]+?\s+submitted\b", re.IGNORECASE),
 ]
 
 INTERVIEW_PATTERNS = [
@@ -113,14 +131,17 @@ class RuleBasedClassifier:
         if alert_body_hits >= 2:
             return "JOB_ALERT", 0.95, "Body contains multiple job recommendation alert phrases"
 
-        # 2. Marketing / Promotional
+        # 2. Marketing / Promotional / Unrelated Platform Notifications
         if any(p.search(email.subject) for p in MARKETING_PATTERNS):
             return "MARKETING", 0.95, "Subject contains newsletter or marketing terms"
 
-        # 3. Application Confirmation
+        if any(p.search(email.subject) for p in UNRELATED_NOTIFICATION_PATTERNS):
+            return "UNRELATED_NOTIFICATION", 0.95, "Subject matched non-job platform notification pattern"
+
+        # 3. Application Confirmation / Submission
         for p in CONFIRMATION_PATTERNS:
             if p.search(email.subject) or p.search(combined[:1000]):
-                return "APPLICATION_CONFIRMATION", 0.92, f"Matched confirmation pattern: {p.pattern}"
+                return "APPLICATION_CONFIRMATION", 0.95, f"Matched confirmation pattern: {p.pattern}"
 
         # 4. Rejection
         for p in REJECTION_PATTERNS:
