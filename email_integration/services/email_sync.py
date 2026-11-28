@@ -210,8 +210,25 @@ class EmailSyncService:
 
             # Ignore noise, newsletters, and job alert digests
             if not is_app_event or event_type in ("JOB_ALERT", "MARKETING", "UNKNOWN"):
+                reason = "Not recognized as a job application event"
+                if event_type == "JOB_ALERT":
+                    reason = "Identified as job alert recommendation digest"
+                elif event_type == "MARKETING":
+                    reason = "Identified as promotional or marketing email"
+                elif event_type == "UNKNOWN":
+                    reason = f"Unrecognized event type (confidence={extracted.get('confidence', 0):.2f})"
+                elif not is_app_event:
+                    reason = f"Event type {event_type} marked as non-application event"
+
                 processed_email.processing_status = "ignored"
-                processed_email.save(update_fields=["processing_status"])
+                processed_email.processing_error = f"Ignored: {reason}"
+                processed_email.save(update_fields=["processing_status", "processing_error"])
+                logger.info(
+                    "Email %s ignored for account %s: %s",
+                    normalized.message_id,
+                    email_account.email_address,
+                    reason,
+                )
                 stats["ignored"] += 1
                 return
 
@@ -295,11 +312,48 @@ class EmailSyncService:
             # Case C: No match found
             if event_type == "APPLICATION_CONFIRMATION" and extracted.get("company_name"):
                 # Confirmed new application event!
-                company = extracted["company_name"]
-                role = extracted.get("job_role") or "Applicant"
+                company = extracted["company_name"].strip()
+                role = (extracted.get("job_role") or "Applicant").strip()
                 source = extracted.get("source_platform")
                 if source not in VALID_SOURCES:
                     source = "Other"
+
+                # Duplicate Prevention: Check if user already has an application for this company & role
+                existing_app = JobApplication.objects.filter(
+                    user=user,
+                    company__iexact=company,
+                    role__iexact=role,
+                ).first()
+
+                if existing_app:
+                    logger.info(
+                        "Application already exists for %s - %s (ID: %s). Attaching email event to prevent duplicate.",
+                        company,
+                        role,
+                        existing_app.pk,
+                    )
+                    # Enrich missing fields if available
+                    if not existing_app.job_link and extracted.get("job_url"):
+                        existing_app.job_link = extracted["job_url"]
+                    if not existing_app.recruiter_email and normalized.sender_email:
+                        existing_app.recruiter_email = normalized.sender_email
+                    if hasattr(existing_app, "last_email_update_at"):
+                        existing_app.last_email_update_at = timezone.now()
+                    existing_app.save()
+
+                    JobApplicationEmailEvent.objects.create(
+                        application=existing_app,
+                        processed_email=processed_email,
+                        event_type=event_type,
+                        detected_status="Applied",
+                        event_timestamp=normalized.received_at or timezone.now(),
+                        confidence=extracted.get("confidence", 0.9),
+                        evidence_summary=evidence_text[:1000],
+                    )
+                    processed_email.processing_status = "processed"
+                    processed_email.save(update_fields=["processing_status"])
+                    stats["updates_detected"] += 1
+                    return
 
                 app_date = timezone.now().date()
                 if extracted.get("application_date"):

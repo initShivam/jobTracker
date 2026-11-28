@@ -51,12 +51,13 @@ MARKETING_PATTERNS = [
 ]
 
 CONFIRMATION_PATTERNS = [
-    re.compile(r"\bthank\s+you\s+for\s+(?:your\s+application|applying)\b", re.IGNORECASE),
-    re.compile(r"\byour\s+application\s+(?:has\s+been\s+submitted|was\s+submitted|has\s+been\s+received|was\s+received)\b", re.IGNORECASE),
-    re.compile(r"\bwe\s+have\s+received\s+your\s+application\b", re.IGNORECASE),
-    re.compile(r"\bapplication\s+received\b", re.IGNORECASE),
-    re.compile(r"\bapplication\s+confirmation\b", re.IGNORECASE),
-    re.compile(r"\bsuccessfully\s+applied\s+to\b", re.IGNORECASE),
+    re.compile(r"\bthank\s+you\s+for\s+(?:your\s+application|applying|submitting\s+your\s+application)\b", re.IGNORECASE),
+    re.compile(r"\byour\s+application\s+(?:was\s+sent|has\s+been\s+sent|is\s+sent|was\s+submitted|has\s+been\s+submitted|was\s+received|has\s+been\s+received|was\s+delivered)\b", re.IGNORECASE),
+    re.compile(r"\b(?:we\s+have|we've)\s+received\s+your\s+application\b", re.IGNORECASE),
+    re.compile(r"\bapplication\s+(?:was\s+sent|has\s+been\s+sent|sent|submitted|received|confirmation|confirmed|acknowledged)\b", re.IGNORECASE),
+    re.compile(r"\bsuccessfully\s+applied(?:\s+to)?\b", re.IGNORECASE),
+    re.compile(r"\byou(?:'ve|\s+have)?\s+applied\s+to\b", re.IGNORECASE),
+    re.compile(r"\bconfirmation\s+of\s+your\s+application\b", re.IGNORECASE),
 ]
 
 INTERVIEW_PATTERNS = [
