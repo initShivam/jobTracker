@@ -28,8 +28,8 @@ SCOPES = "https://www.googleapis.com/auth/gmail.readonly email openid"
 def get_oauth_redirect_uri(request) -> str:
     """Build the callback URI using settings or request host."""
     configured = getattr(settings, "GOOGLE_OAUTH_REDIRECT_URI", "")
-    if configured:
-        return configured
+    if configured and configured.strip():
+        return configured.strip()
     return request.build_absolute_uri(reverse("email_integration:callback"))
 
 

@@ -38,7 +38,7 @@ urlpatterns = [
     ),
 
     path(
-        "email/",
+        "integrations/gmail/",
         include("email_integration.urls", namespace="email_integration"),
     ),
 ]

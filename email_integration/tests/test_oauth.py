@@ -15,12 +15,48 @@ from email_integration.services.token_manager import (
 @override_settings(
     GOOGLE_OAUTH_CLIENT_ID="mock-client-id.apps.googleusercontent.com",
     GOOGLE_OAUTH_CLIENT_SECRET="mock-client-secret",
-    GOOGLE_OAUTH_REDIRECT_URI="http://testserver/email/callback/",
+    GOOGLE_OAUTH_REDIRECT_URI="https://jobtracker-xxeh.onrender.com/integrations/gmail/callback/",
 )
 class GmailOAuthTests(TestCase):
     def setUp(self):
         self.user_a = User.objects.create_user(username="usera", password="passwordA123!")
         self.user_b = User.objects.create_user(username="userb", password="passwordB123!")
+
+    def test_callback_url_reverses_and_resolves_correctly(self):
+        resolved_url = reverse("email_integration:callback")
+        self.assertEqual(resolved_url, "/integrations/gmail/callback/")
+
+    def test_callback_endpoint_exists_not_404(self):
+        self.client.login(username="usera", password="passwordA123!")
+        # GET directly to the exact path Google redirects to
+        response = self.client.get("/integrations/gmail/callback/")
+        # Should NOT return 404
+        self.assertNotEqual(response.status_code, 404)
+        # Without state, it should redirect to dashboard with an error message
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("email_integration:dashboard"))
+
+    def test_callback_unauthenticated_redirects_to_login(self):
+        self.client.logout()
+        response = self.client.get("/integrations/gmail/callback/?code=123&state=abc")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response.url)
+
+    def test_callback_handles_user_denied_access(self):
+        self.client.login(username="usera", password="passwordA123!")
+        response = self.client.get("/integrations/gmail/callback/?error=access_denied")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("email_integration:dashboard"))
+
+    def test_callback_handles_missing_code_with_valid_state(self):
+        self.client.login(username="usera", password="passwordA123!")
+        session = self.client.session
+        session["gmail_oauth_state"] = "valid-state-123"
+        session.save()
+
+        response = self.client.get("/integrations/gmail/callback/?state=valid-state-123")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("email_integration:dashboard"))
 
     def test_token_encryption_and_decryption(self):
         plain = "1//mock-refresh-token-xyz-secret-987"
