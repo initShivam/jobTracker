@@ -117,6 +117,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'accounts',
     'applications',
+    'email_integration',
 ]
     
 MIDDLEWARE = [
@@ -366,6 +367,11 @@ def _build_celery_beat_schedule() -> dict:
             "task": "applications.tasks.refresh_stale_company_technologies_task",
             "schedule": timedelta(hours=float(os.getenv("COMPANY_INTELLIGENCE_REFRESH_SCHEDULE_HOURS", "24"))),
         }
+    if os.getenv("GMAIL_PERIODIC_SYNC_ENABLED", "False").lower() in ("true", "1", "yes"):
+        schedule["scheduled-email-sync"] = {
+            "task": "email_integration.tasks.sync_connected_email_accounts_task",
+            "schedule": timedelta(minutes=float(os.getenv("GMAIL_SYNC_INTERVAL_MINUTES", "10"))),
+        }
     return schedule
 
 
@@ -548,3 +554,15 @@ STORAGES = {
 WHITENOISE_MANIFEST_STRICT = False
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Smart Email-to-Job Tracker configuration
+GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID")
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET")
+GOOGLE_OAUTH_REDIRECT_URI = os.getenv("GOOGLE_OAUTH_REDIRECT_URI")
+GMAIL_SYNC_INTERVAL_MINUTES = float(os.getenv("GMAIL_SYNC_INTERVAL_MINUTES", "10"))
+GMAIL_INITIAL_LOOKBACK_DAYS = int(os.getenv("GMAIL_INITIAL_LOOKBACK_DAYS", "30"))
+EMAIL_TOKEN_ENCRYPTION_KEY = os.getenv("EMAIL_TOKEN_ENCRYPTION_KEY")
+EMAIL_AI_PROVIDER = os.getenv("EMAIL_AI_PROVIDER", "groq")
+EMAIL_AI_API_KEY = os.getenv("EMAIL_AI_API_KEY")
+EMAIL_AI_MODEL = os.getenv("EMAIL_AI_MODEL", "llama-3.3-70b-versatile")
+

@@ -295,7 +295,7 @@ class GlobalCompanyIntelligenceUnitTests(TestCase):
         freshworks = Company.objects.get(pk=data["company_id"])
         self.assertEqual(freshworks.domain, "freshworks.com")
         self.assertTrue(freshworks.source_records.filter(external_record_id="Q65089304").exists())
-        mock_task.assert_called_once_with(freshworks.pk)
+        mock_task.assert_called_once_with(freshworks.pk, force=False)
 
     def test_api_companies_research_status_and_evidence(self):
         # Create research run and evidence

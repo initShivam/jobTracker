@@ -25,8 +25,12 @@ CACHES = {
         "LOCATION": "job-tracker-test-cache",
     }
 }
-# Execute Celery tasks eagerly during test runs to avoid connecting to a live Redis broker
-CELERY_TASK_ALWAYS_EAGER = True
+# Disable live AI API keys in test environment so tests run hermetically
+GROQ_API_KEY = None
+EMAIL_AI_API_KEY = None
+GOOGLE_OAUTH_CLIENT_ID = "test-client-id"
+GOOGLE_OAUTH_CLIENT_SECRET = "test-client-secret"
+
 CELERY_TASK_EAGER_PROPAGATES = True
 DEBUG = True
 SECURE_SSL_REDIRECT = False

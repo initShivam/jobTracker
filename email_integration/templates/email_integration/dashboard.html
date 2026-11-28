@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+
+{% block title %}Email Integration | Smart Job Tracker{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8 text-slate-800">
+
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-blue-100 text-blue-700">
+          <i class="bi bi-envelope-check-fill text-lg"></i>
+        </span>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight m-0">Smart Email-to-Job Tracker</h1>
+      </div>
+      <p class="text-sm text-slate-500 font-medium mt-1 m-0">
+        Automatically import job applications and status updates from confirmation emails in your Gmail.
+      </p>
+    </div>
+    
+    <div class="flex items-center gap-3">
+      {% if account and account.is_active %}
+        <form method="post" action="{% url 'email_integration:sync_now' %}">
+          {% csrf_token %}
+          <button type="submit"
+                  class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition">
+            <i class="bi bi-arrow-repeat text-sm"></i>
+            <span>Sync Now</span>
+          </button>
+        </form>
+
+        <form method="post" action="{% url 'email_integration:disconnect' %}" onsubmit="return confirm('Are you sure you want to disconnect Gmail? Existing applications will be preserved.');">
+          {% csrf_token %}
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition">
+            <i class="bi bi-x-circle text-sm"></i>
+            <span>Disconnect</span>
+          </button>
+        </form>
+      {% elif client_configured %}
+        <a href="{% url 'email_integration:connect' %}"
+           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition no-underline">
+          <i class="bi bi-google text-sm"></i>
+          <span>Connect Gmail</span>
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Connection Status Card -->
+  <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-bold text-slate-900 m-0">Connection Status</h2>
+          {% if account and account.is_active %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              Connected
+            </span>
+          {% else %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+              Not Connected
+            </span>
+          {% endif %}
+        </div>
+        <p class="text-xs text-slate-500 m-0">
+          {% if account and account.is_active %}
+            Connected as <strong class="text-slate-800">{{ account.email_address }}</strong>
+          {% else %}
+            Connect your Gmail to start automatically capturing your job applications from LinkedIn, Indeed, Naukri, and company portals.
+          {% endif %}
+        </p>
+      </div>
+
+      {% if not account or not account.is_active %}
+        {% if not client_configured %}
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+            <i class="bi bi-exclamation-triangle-fill mr-1"></i>
+            OAuth credentials not yet configured in <code>.env</code>. Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code>.
+          </div>
+        {% else %}
+          <a href="{% url 'email_integration:connect' %}"
+             class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition no-underline">
+            <i class="bi bi-google"></i>
+            <span>Connect Gmail Account</span>
+          </a>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if account and account.is_active %}
+      <!-- Sync Metrics Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100 text-center">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+          <span class="text-xs font-medium text-slate-400 block">Last Synced</span>
+          <span class="text-sm font-bold text-slate-800 mt-0.5 block">
+            {% if account.last_synced_at %}
+              {{ account.last_synced_at|date:"d M, H:i" }}
+            {% else %}
+              Never
+            {% endif %}
+          </span>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+          <span class="text-xs font-medium text-slate-400 block">Emails Checked</span>
+          <span class="text-sm font-bold text-slate-800 mt-0.5 block">{{ account.emails_processed_count }}</span>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+          <span class="text-xs font-medium text-slate-400 block">Applications Imported</span>
+          <span class="text-sm font-bold text-emerald-600 mt-0.5 block">{{ account.applications_imported_count }}</span>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+          <span class="text-xs font-medium text-slate-400 block">Updates Detected</span>
+          <span class="text-sm font-bold text-blue-600 mt-0.5 block">{{ account.updates_detected_count }}</span>
+        </div>
+      </div>
+
+      {% if account.last_sync_error %}
+        <div class="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+          <strong>Notice:</strong> {{ account.last_sync_error }}
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+
+  <!-- Review Queue (if items exist) -->
+  {% if review_items %}
+    <div class="bg-amber-50/60 rounded-2xl border border-amber-200/80 p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+          <h2 class="text-base font-bold text-amber-950 m-0">Pending Review Items ({{ review_items|length }})</h2>
+        </div>
+        <span class="text-xs text-amber-800 font-medium">Please verify or match ambiguous email events</span>
+      </div>
+
+      <div class="space-y-3">
+        {% for item in review_items %}
+          <div class="bg-white rounded-xl p-4 border border-amber-200 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="space-y-1 max-w-xl">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800">
+                  {{ item.review_reason }}
+                </span>
+                <span class="text-xs text-slate-400">{{ item.processed_email.received_at|date:"d M Y, H:i" }}</span>
+              </div>
+              <p class="text-sm font-bold text-slate-800 m-0">{{ item.processed_email.subject }}</p>
+              <p class="text-xs text-slate-500 m-0">
+                From: {{ item.processed_email.sender }} | 
+                Detected: <strong>{{ item.extracted_data.company_name|default:"—" }}</strong> ({{ item.extracted_data.job_role|default:"—" }})
+              </p>
+            </div>
+
+            <!-- Resolution Controls -->
+            <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+              <!-- Create Form -->
+              <form method="post" action="{% url 'email_integration:review_action' item.pk %}" class="inline-flex">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="confirm_new">
+                <input type="hidden" name="company_name" value="{{ item.extracted_data.company_name }}">
+                <input type="hidden" name="job_role" value="{{ item.extracted_data.job_role }}">
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition">
+                  Create App
+                </button>
+              </form>
+
+              <!-- Merge Select Form -->
+              {% if user_applications %}
+                <form method="post" action="{% url 'email_integration:review_action' item.pk %}" class="inline-flex items-center gap-1">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="merge_existing">
+                  <select name="application_id" class="text-xs py-1.5 px-2 rounded-lg border border-slate-300 bg-white">
+                    {% for app in user_applications %}
+                      <option value="{{ app.id }}">{{ app.company }} ({{ app.role }})</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition">
+                    Attach
+                  </button>
+                </form>
+              {% endif %}
+
+              <!-- Dismiss Form -->
+              <form method="post" action="{% url 'email_integration:review_action' item.pk %}" class="inline-flex">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="dismiss">
+                <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs transition">
+                  Dismiss
+                </button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Ingestion Activity Table -->
+  <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+    <div class="p-6 pb-4 border-b border-slate-100 flex items-center justify-between">
+      <h2 class="text-base font-bold text-slate-900 m-0">Recent Email Processing Activity</h2>
+      <span class="text-xs text-slate-400 font-medium">Showing up to last 30 messages</span>
+    </div>
+
+    {% if recent_emails %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50/80 border-b border-slate-200/80 text-slate-400 font-bold uppercase tracking-wider text-[11px]">
+              <th class="py-3 px-4">Date</th>
+              <th class="py-3 px-4">Subject &amp; Sender</th>
+              <th class="py-3 px-4">Company &amp; Role</th>
+              <th class="py-3 px-4">Detected Event</th>
+              <th class="py-3 px-4">Outcome</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for email in recent_emails %}
+              <tr class="hover:bg-slate-50/50 transition">
+                <td class="py-3 px-4 text-slate-500 whitespace-nowrap">
+                  {{ email.received_at|date:"d M, H:i"|default:"—" }}
+                </td>
+                <td class="py-3 px-4 max-w-xs">
+                  <div class="font-semibold text-slate-800 truncate" title="{{ email.subject }}">
+                    {{ email.subject|default:"(No Subject)" }}
+                  </div>
+                  <div class="text-[11px] text-slate-400 truncate" title="{{ email.sender }}">
+                    {{ email.sender }}
+                  </div>
+                </td>
+                <td class="py-3 px-4">
+                  <div class="font-semibold text-slate-800">{{ email.detected_company|default:"—" }}</div>
+                  <div class="text-[11px] text-slate-400">{{ email.detected_role|default:"—" }}</div>
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  {% if email.event_type == "APPLICATION_CONFIRMATION" %}
+                    <span class="px-2 py-0.5 rounded-full font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Confirmation
+                    </span>
+                  {% elif email.event_type == "INTERVIEW_INVITATION" or email.event_type == "INTERVIEW_UPDATE" %}
+                    <span class="px-2 py-0.5 rounded-full font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                      Interview
+                    </span>
+                  {% elif email.event_type == "REJECTION" %}
+                    <span class="px-2 py-0.5 rounded-full font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                      Rejection
+                    </span>
+                  {% elif email.event_type == "OFFER" %}
+                    <span class="px-2 py-0.5 rounded-full font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+                      Offer
+                    </span>
+                  {% elif email.event_type == "JOB_ALERT" %}
+                    <span class="px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                      Job Alert (Ignored)
+                    </span>
+                  {% else %}
+                    <span class="px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                      {{ email.event_type|default:"Unknown" }}
+                    </span>
+                  {% endif %}
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                  {% if email.processing_status == "processed" %}
+                    <span class="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                      <i class="bi bi-check-circle-fill"></i> Processed
+                    </span>
+                  {% elif email.processing_status == "review_required" %}
+                    <span class="inline-flex items-center gap-1 text-amber-600 font-semibold">
+                      <i class="bi bi-clock-fill"></i> In Review
+                    </span>
+                  {% elif email.processing_status == "ignored" %}
+                    <span class="inline-flex items-center gap-1 text-slate-400 font-medium">
+                      <i class="bi bi-dash-circle"></i> Ignored
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center gap-1 text-rose-600 font-semibold">
+                      <i class="bi bi-x-circle-fill"></i> {{ email.processing_status }}
+                    </span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="py-12 px-6 text-center text-slate-400 space-y-2">
+        <i class="bi bi-inbox text-3xl"></i>
+        <p class="text-xs m-0">No email sync activity recorded yet. Connect Gmail and click Sync Now to import applications.</p>
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

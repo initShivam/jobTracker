@@ -36,6 +36,11 @@ urlpatterns = [
         "accounts/",
         include("accounts.urls"),
     ),
+
+    path(
+        "email/",
+        include("email_integration.urls", namespace="email_integration"),
+    ),
 ]
 if settings.DEBUG:
     urlpatterns += static(

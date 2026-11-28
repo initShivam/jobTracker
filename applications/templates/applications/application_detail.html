@@ -134,6 +134,52 @@
         {% endif %}
       </div>
 
+      <!-- Email Integration Activity Timeline -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+            <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700 m-0">Email Activity Timeline</h3>
+          </div>
+          <a href="{% url 'email_integration:dashboard' %}" class="text-xs text-blue-600 hover:underline font-semibold no-underline">
+            Manage Email Sync &rarr;
+          </a>
+        </div>
+
+        {% if application.email_events.all %}
+          <div class="space-y-4 relative pl-4 before:content-[''] before:absolute before:left-1 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+            {% for evt in application.email_events.all %}
+              <div class="relative pl-3">
+                <div class="absolute -left-[17px] top-1.5 w-2.5 h-2.5 rounded-full bg-blue-600 border-2 border-white"></div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-900">{{ evt.event_type }}</span>
+                  <span class="text-[11px] text-slate-400">{{ evt.event_timestamp|date:"d M Y, h:i A" }}</span>
+                </div>
+                {% if evt.detected_status %}
+                  <div class="text-xs text-slate-500 mt-0.5">
+                    Updated status to <span class="font-semibold text-slate-700">{{ evt.detected_status }}</span>
+                  </div>
+                {% endif %}
+                {% if evt.evidence_summary %}
+                  <p class="text-xs text-slate-600 mt-1 bg-slate-50 p-2 rounded-lg border border-slate-100 font-mono text-[11px] m-0">
+                    {{ evt.evidence_summary|truncatechars:180 }}
+                  </p>
+                {% endif %}
+                {% if evt.processed_email and evt.processed_email.provider_thread_id %}
+                  <a href="https://mail.google.com/mail/u/0/#all/{{ evt.processed_email.provider_thread_id }}"
+                     target="_blank" rel="noopener noreferrer"
+                     class="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline mt-1 font-medium">
+                    <i class="bi bi-box-arrow-up-right"></i> Open thread in Gmail
+                  </a>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-xs text-slate-400 m-0">No email events recorded for this application yet.</p>
+        {% endif %}
+      </div>
+
     </div>
 
     <!-- Right Column: Timeline & Recruiter Contact -->
