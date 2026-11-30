@@ -1,9 +1,11 @@
-from django.test import TestCase, Client, override_settings
+from unittest.mock import patch
+from django.test import TestCase, Client, RequestFactory, override_settings
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core import mail
 from accounts.models import Profile
 from accounts.forms import RegisterForm
+from accounts.emails import send_verification_email
 
 
 class UserProfileSignalTest(TestCase):
@@ -168,6 +170,28 @@ class EmailVerificationFlowTest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
         self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        PUBLIC_BASE_URL="https://jobs.example.com",
+        DEFAULT_FROM_EMAIL="noreply@example.com",
+    )
+    @patch("accounts.emails.send_mail", return_value=0)
+    def test_failed_backend_delivery_is_reported_as_failure_and_uses_public_url(self, mock_send_mail):
+        user = User.objects.create_user(
+            username="urluser",
+            email="urluser@example.com",
+            password="SecurePass123!@",
+            is_active=False,
+        )
+        request = RequestFactory().get("/", HTTP_HOST="internal-proxy")
+
+        result = send_verification_email(request, user)
+
+        self.assertFalse(result)
+        text_body = mock_send_mail.call_args.kwargs["message"]
+        self.assertIn("https://jobs.example.com/accounts/verify-email/", text_body)
+        self.assertNotIn("internal-proxy", text_body)
 
     def test_inactive_user_cannot_login(self):
         User.objects.create_user(

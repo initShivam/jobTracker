@@ -244,6 +244,20 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "webmaster@localhost")
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 
+# Use the deployment's public origin in emailed links when available. This
+# avoids links containing an internal proxy hostname or an HTTP scheme.
+PUBLIC_BASE_URL = (
+    os.getenv("PUBLIC_BASE_URL")
+    or os.getenv("RENDER_EXTERNAL_URL")
+    or (
+        f"https://{os.getenv('RENDER_EXTERNAL_HOSTNAME')}"
+        if os.getenv("RENDER_EXTERNAL_HOSTNAME")
+        else ""
+    )
+).strip().rstrip("/")
+if PUBLIC_BASE_URL and not PUBLIC_BASE_URL.startswith(("https://", "http://")):
+    PUBLIC_BASE_URL = f"https://{PUBLIC_BASE_URL}"
+
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
     "django.core.mail.backends.smtp.EmailBackend"
