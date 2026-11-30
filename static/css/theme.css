@@ -455,7 +455,7 @@ html :is(
 
 /* Native controls, dropdowns, tables, and modal surfaces. */
 html :is(
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   textarea,
   select,
   select option,
@@ -473,7 +473,8 @@ html :is(input, textarea, select)::placeholder {
 }
 
 html input:is([type="checkbox"], [type="radio"]) {
-  accent-color: var(--theme-accent);
+  accent-color: var(--theme-accent) !important;
+  cursor: pointer;
 }
 
 html input[type="file"]::file-selector-button {

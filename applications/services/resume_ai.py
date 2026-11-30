@@ -276,21 +276,32 @@ def heuristic_parse_resume(resume_text: str) -> ResumeData:
             break
 
     # 3. URL extraction (LinkedIn, GitHub, Portfolio, Other Links)
-    linkedin_match = re.search(r"https?://(?:www\.)?linkedin\.com/in/[\w-]+", resume_text, re.I)
+    linkedin_match = re.search(r"(?:https?://)?(?:www\.)?linkedin\.com/in/[\w-]+", resume_text, re.I)
     linkedin_url = linkedin_match.group(0) if linkedin_match else None
+    if linkedin_url and not linkedin_url.startswith(("http://", "https://")):
+        linkedin_url = "https://" + linkedin_url
 
-    github_match = re.search(r"https?://(?:www\.)?github\.com/[\w-]+", resume_text, re.I)
+    github_match = re.search(r"(?:https?://)?(?:www\.)?github\.com/[\w-]+", resume_text, re.I)
     github_url = github_match.group(0) if github_match else None
+    if github_url and not github_url.startswith(("http://", "https://")):
+        github_url = "https://" + github_url
 
     other_links = []
-    url_matches = re.findall(r"https?://[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s,;)]*)?", resume_text)
+    url_matches = re.findall(r"(?:https?://)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s,;)]*)?", resume_text)
     portfolio_url = None
     for url in url_matches:
         url_clean = url.rstrip(".,;)")
-        if linkedin_url and url_clean.casefold() == linkedin_url.casefold():
+        if "@" in url_clean:
             continue
-        if github_url and url_clean.casefold() == github_url.casefold():
+        domain_part = url_clean.split("://")[-1].split("/")[0].lower()
+        if domain_part in ("gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "mail.com", "proton.me", "protonmail.com"):
             continue
+        if linkedin_url and (url_clean.casefold() in linkedin_url.casefold() or linkedin_url.casefold() in url_clean.casefold()):
+            continue
+        if github_url and (url_clean.casefold() in github_url.casefold() or github_url.casefold() in url_clean.casefold()):
+            continue
+        if not url_clean.startswith(("http://", "https://")):
+            url_clean = "https://" + url_clean
         if not portfolio_url and any(k in url_clean.lower() for k in ("portfolio", "me", "dev", "io", "personal", "site")):
             portfolio_url = url_clean
         elif url_clean not in other_links and len(other_links) < 10:
@@ -323,11 +334,34 @@ def heuristic_parse_resume(resume_text: str) -> ResumeData:
             headline = line
             break
 
-    # 6. Location
+    # 6. Location (reject technical skills and search contact header)
     location = None
-    loc_match = re.search(r"\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?),\s*([A-Z]{2}|[A-Z][a-zA-Z]+)\b", resume_text)
-    if loc_match:
-        location = loc_match.group(0)
+    NON_LOCATION_TERMS = {
+        "development", "developer", "analytics", "analyst", "engineering", "engineer",
+        "programming", "consultant", "management", "manager", "intern", "internship",
+        "bachelor", "master", "degree", "university", "college", "school",
+        "python", "sql", "java", "html", "css", "c++", "c#", "ruby", "rust", "php",
+        "javascript", "typescript", "react", "django", "flask", "aws", "gcp", "azure",
+        "docker", "kubernetes", "pandas", "numpy", "power bi", "dax", "git", "linux",
+        "tableau", "spring", "node", "express", "fastapi", "vue", "angular", "spark"
+    }
+    for line in lines[:10]:
+        if any(w in line.lower() for w in ("skills", "education", "experience", "projects", "summary")):
+            continue
+        m = re.search(r"\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?),\s*([A-Za-z\s]+)\b", line)
+        if m:
+            city_words = m.group(1).strip().lower().split()
+            region_words = m.group(2).strip().lower().split()
+            if not any(w in NON_LOCATION_TERMS for w in city_words) and not any(w in NON_LOCATION_TERMS for w in region_words):
+                location = m.group(0).strip()
+                break
+    if not location:
+        loc_match = re.search(r"\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?),\s*([A-Z]{2}|[A-Z][a-zA-Z]+)\b", resume_text)
+        if loc_match:
+            city_words = loc_match.group(1).strip().lower().split()
+            region_words = loc_match.group(2).strip().lower().split()
+            if not any(w in NON_LOCATION_TERMS for w in city_words) and not any(w in NON_LOCATION_TERMS for w in region_words):
+                location = loc_match.group(0)
 
     # 7. Skills extraction
     from applications.services.resume_matching import KNOWN_SKILL_TERMS, SKILL_TERM_LABELS, normalize_skill

@@ -1,3 +1,4 @@
+import logging
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.models import User
@@ -18,6 +19,8 @@ from .emails import send_verification_email
 from applications.services.resume_profile_import import extract_profile_suggestions
 from applications.services.resume_ai import ResumeAnalysisError
 from applications.services.resume_extractor import ResumeExtractionError
+
+logger = logging.getLogger(__name__)
 
 class RegisterView(CreateView):
     form_class = RegisterForm
@@ -272,26 +275,58 @@ class ProfileResumeImportView(LoginRequiredMixin, View):
         return redirect("profile")
 
     def post(self, request, *args, **kwargs):
-        try:
-            profile = request.user.profile
-            if not profile.resume:
-                messages.info(request, "Upload a PDF or DOCX resume on your profile first.")
-                return redirect("profile")
-            with profile.resume.open("rb") as resume_file:
-                suggestions = extract_profile_suggestions(resume_file)
-        except (Profile.DoesNotExist, OSError, SuspiciousFileOperation):
-            messages.error(request, "Your saved resume could not be opened. Upload it again or edit your profile manually.")
+        profile = getattr(request.user, "profile", None)
+        if not profile:
+            messages.error(request, "Your profile could not be found.")
             return redirect("profile")
-        except (ResumeAnalysisError, ResumeExtractionError) as exc:
-            messages.error(request, f"We couldn't read profile information from this resume: {exc}")
-            return redirect("profile")
-        except Exception:
-            messages.error(request, "Resume extraction is temporarily unavailable. You can still edit your profile manually.")
+
+        suggestions = {}
+        resume_source_found = False
+
+        if profile.resume:
+            try:
+                with profile.resume.open("rb") as resume_file:
+                    suggestions = extract_profile_suggestions(resume_file)
+                    resume_source_found = True
+            except (OSError, SuspiciousFileOperation):
+                logger.warning("Could not open profile.resume for user %s", request.user.pk)
+            except (ResumeAnalysisError, ResumeExtractionError) as exc:
+                logger.warning("Resume analysis error for user %s: %s", request.user.pk, exc)
+            except Exception as exc:
+                logger.warning("Unexpected error extracting resume for user %s: %s", request.user.pk, exc)
+
+        # Fallback: check saved Resume models under applications for this user
+        if not any(suggestions.values()):
+            user_resumes = getattr(request.user, "resumes", None)
+            if user_resumes and user_resumes.exists():
+                latest_app_resume = user_resumes.order_by("-updated_at").first()
+                if latest_app_resume and isinstance(latest_app_resume.content, dict):
+                    c = latest_app_resume.content
+                    personal = c.get("personal") or {}
+                    name_parts = (personal.get("name") or "").strip().split()
+                    suggestions = {
+                        "first_name": name_parts[0][:150] if name_parts else "",
+                        "last_name": " ".join(name_parts[1:])[:150] if len(name_parts) > 1 else "",
+                        "email": (personal.get("email") or "").strip(),
+                        "phone_number": (personal.get("phone") or "").strip(),
+                        "address": (personal.get("location") or "").strip()[:500],
+                        "headline": (latest_app_resume.target_role or personal.get("headline") or "").strip()[:200],
+                        "linkedin": (personal.get("linkedin") or personal.get("linkedin_url") or "").strip(),
+                        "github": (personal.get("github") or personal.get("github_url") or "").strip(),
+                        "portfolio": (personal.get("portfolio") or personal.get("portfolio_url") or personal.get("website") or "").strip(),
+                        "other_links": personal.get("other_links") or [],
+                    }
+                    if any(suggestions.values()):
+                        resume_source_found = True
+
+        if not resume_source_found and not profile.resume:
+            messages.info(request, "Upload a PDF or DOCX resume on your profile first.")
             return redirect("profile")
 
         if not any(suggestions.values()):
-            messages.info(request, "No supported profile details were found. You can still edit your profile manually.")
+            messages.info(request, "No supported profile details were found in your resume. You can still edit your profile manually.")
             return redirect("profile")
+
         form = ProfileResumeReviewForm(user=request.user, profile=profile, suggestions=suggestions)
         return render(request, "accounts/profile_resume_review.html", {
             "form": form,
