@@ -6,9 +6,8 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
   <!-- Top Navigation / Breadcrumb -->
   <div class="mb-6 flex items-center justify-between">
-    <a href="{% url 'company_list' %}" class="inline-flex items-center text-sm font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white">
-      &larr; Back to Global Companies
-    </a>
+    {% url 'company_list' as company_list_url %}
+    {% include "includes/back_button.html" with url=company_list_url label="Back to Global Companies" %}
     <div class="flex items-center gap-2">
       <button id="refresh-btn"
               onclick="refreshIntelligence({{ company.pk }})"

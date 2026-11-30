@@ -15,12 +15,16 @@ from django.views import View
 from applications.models import (
     Company,
     CompanyFact,
+    CompanyIntel,
     CompanySourceRecord,
     CompanyTechnology,
     DataSource,
     JobPosting,
     ResearchRun,
+    SavedCompany,
     TechnologyEvidence,
+    UserActivityLog,
+    UserSearchHistory,
 )
 from applications.services.company_intelligence.adapters.wikidata import (
     DiscoveredCompanyRecord,
@@ -117,10 +121,13 @@ def _build_city_filter_query(city_filter: str) -> Q:
     return city_q
 
 
-def _safe_queue_company_research(company_id: int, force: bool = False) -> str:
+def _safe_queue_company_research(company_id: int, force: bool = False, user_id: int | None = None) -> str:
     """Queue research task asynchronously if broker is up, otherwise record offline status."""
     try:
-        research_company_technology_task.delay(company_id, force=force)
+        if user_id is not None:
+            research_company_technology_task.delay(company_id, force=force, user_id=user_id)
+        else:
+            research_company_technology_task.delay(company_id, force=force)
         return "queued"
     except Exception as exc:
         logger.warning(
@@ -157,6 +164,21 @@ class CompanyListView(LoginRequiredMixin, View):
                 | Q(headquarters__icontains=query)
                 | Q(industry__icontains=query)
             ).distinct()
+            if request.user.is_authenticated:
+                UserSearchHistory.objects.create(
+                    user=request.user,
+                    search_type="company",
+                    query=query,
+                    filters={"country": country_filter, "city": city_filter, "industry": industry_filter},
+                    results_count=companies.count(),
+                )
+                UserActivityLog.objects.create(
+                    user=request.user,
+                    activity_type="company_intel",
+                    action="company_search",
+                    description=f"Searched companies for '{query}'",
+                    metadata={"query": query, "count": companies.count()},
+                )
         if country_filter:
             companies = companies.filter(country__iexact=country_filter)
         if city_filter:
@@ -172,6 +194,12 @@ class CompanyListView(LoginRequiredMixin, View):
         page_number = request.GET.get("page")
         page_obj = paginator.get_page(page_number)
 
+        saved_company_ids = (
+            set(SavedCompany.objects.filter(user=request.user).values_list("company_id", flat=True))
+            if request.user.is_authenticated
+            else set()
+        )
+
         data = []
         for c in page_obj:
             top_techs = c.company_technologies.select_related("technology").order_by("-confidence")[:5]
@@ -180,6 +208,7 @@ class CompanyListView(LoginRequiredMixin, View):
                 "tech_count": c.company_technologies.count(),
                 "top_techs": [ct.technology.name for ct in top_techs],
                 "is_stale": is_company_stale(c),
+                "is_saved": c.pk in saved_company_ids,
             })
 
         # Distinct countries for filter dropdowns
@@ -237,7 +266,7 @@ class CompanyDetailView(LoginRequiredMixin, View):
 
         # Trigger research asynchronously if never researched
         if not company.last_researched_at:
-            _safe_queue_company_research(company.pk)
+            _safe_queue_company_research(company.pk, user_id=request.user.pk)
 
         comp_techs = (
             CompanyTechnology.objects.filter(company=company)
@@ -256,8 +285,14 @@ class CompanyDetailView(LoginRequiredMixin, View):
         for f in facts:
             facts_by_type.setdefault(f.get_fact_type_display(), []).append(f)
 
-        # Research audit runs
-        runs = ResearchRun.objects.filter(company=company).order_by("-started_at")[:5]
+        # Research audit runs scoped strictly to the current user
+        runs = ResearchRun.objects.filter(company=company, user=request.user).order_by("-started_at")[:5]
+
+        # Check if user saved this company
+        is_saved = SavedCompany.objects.filter(user=request.user, company=company).exists()
+
+        # Check if user has personal intelligence / notes
+        user_intel = CompanyIntel.objects.filter(user=request.user, company=company).first()
 
         # External source records
         sources = CompanySourceRecord.objects.filter(company=company).select_related("data_source")
@@ -277,6 +312,8 @@ class CompanyDetailView(LoginRequiredMixin, View):
                 "total_technologies": comp_techs.count(),
                 "facts_by_type": facts_by_type,
                 "research_runs": runs,
+                "is_saved": is_saved,
+                "user_intel": user_intel,
                 "source_records": sources,
                 "jobs": jobs,
                 "is_stale": is_company_stale(company),
@@ -504,6 +541,21 @@ class ApiCompanyExternalSearchView(LoginRequiredMixin, View):
                 "raw_payload": rec.raw_payload,
             })
 
+        if request.user.is_authenticated:
+            UserSearchHistory.objects.create(
+                user=request.user,
+                search_type="company",
+                query=query,
+                results_count=len(candidates),
+            )
+            UserActivityLog.objects.create(
+                user=request.user,
+                activity_type="company_intel",
+                action="company_search_external",
+                description=f"Searched external company directory for '{query}'",
+                metadata={"query": query, "candidates_count": len(candidates)},
+            )
+
         return JsonResponse({"query": query, "candidates": candidates, "total": len(candidates)})
 
 
@@ -558,6 +610,21 @@ class ApiCompanyImportView(LoginRequiredMixin, View):
         company_id = result.get("company_id")
         # Enqueue background technology and facts research safely
         research_status = _safe_queue_company_research(company_id)
+        if request.user.is_authenticated and company_id:
+            intel, _ = CompanyIntel.objects.get_or_create(
+                user=request.user,
+                company_id=company_id,
+                defaults={"company_name": result.get("name") or name},
+            )
+            intel.research_data = {"status": research_status, "imported": True}
+            intel.save(update_fields=["research_data", "updated_at"])
+            UserActivityLog.objects.create(
+                user=request.user,
+                activity_type="company_intel",
+                action="company_imported",
+                description=f"Imported company {result.get('name') or name}",
+                metadata={"company_id": company_id},
+            )
 
         return JsonResponse({
             "status": "imported",
@@ -577,7 +644,24 @@ class ApiCompanyResearchView(LoginRequiredMixin, View):
     def post(self, request, pk: int, *args, **kwargs):
         company = get_object_or_404(Company, pk=pk)
         force = request.POST.get("force", "false").lower() in ("true", "1")
-        research_status = _safe_queue_company_research(company.pk, force=force)
+        research_status = _safe_queue_company_research(company.pk, force=force, user_id=request.user.pk)
+        intel, _ = CompanyIntel.objects.get_or_create(
+            user=request.user,
+            company=company,
+            defaults={"company_name": company.name},
+        )
+        intel.research_data = {
+            "status": research_status,
+            "technologies_count": company.company_technologies.count(),
+        }
+        intel.save(update_fields=["research_data", "updated_at"])
+        UserActivityLog.objects.create(
+            user=request.user,
+            activity_type="company_intel",
+            action="research_requested",
+            description=f"Requested research for {company.name}",
+            metadata={"company_id": company.pk},
+        )
         return JsonResponse({
             "status": research_status,
             "company_id": company.pk,
@@ -588,12 +672,37 @@ class ApiCompanyResearchView(LoginRequiredMixin, View):
 class ApiCompanyResearchStatusView(LoginRequiredMixin, View):
     """GET /api/companies/<pk>/research-status/
     
-    Returns the current status of the most recent ResearchRun.
+    Returns the current status of the most recent ResearchRun for the authenticated user or system.
     """
 
     def get(self, request, pk: int, *args, **kwargs):
         company = get_object_or_404(Company, pk=pk)
-        latest_run = ResearchRun.objects.filter(company=company).order_by("-started_at").first()
+        latest_run = (
+            ResearchRun.objects.filter(company=company, user=request.user).order_by("-started_at").first()
+            or ResearchRun.objects.filter(company=company, user__isnull=True).order_by("-started_at").first()
+        )
+
+        if not latest_run:
+            status = "not_researched" if not company.last_researched_at else "completed"
+            return JsonResponse({
+                "company_id": company.pk,
+                "status": status,
+                "technologies_found": company.company_technologies.count(),
+                "last_researched_at": company.last_researched_at.isoformat() if company.last_researched_at else None,
+            })
+
+        return JsonResponse({
+            "company_id": company.pk,
+            "run_id": latest_run.pk,
+            "status": latest_run.status,
+            "sources_attempted": latest_run.sources_attempted,
+            "sources_succeeded": latest_run.sources_succeeded,
+            "technologies_found": latest_run.technologies_found,
+            "evidence_added": latest_run.evidence_added,
+            "errors": latest_run.errors,
+            "started_at": latest_run.started_at.isoformat(),
+            "completed_at": latest_run.completed_at.isoformat() if latest_run.completed_at else None,
+        })
 
         if not latest_run:
             status = "not_researched" if not company.last_researched_at else "completed"
@@ -662,7 +771,7 @@ class ApiCompanyRefreshView(LoginRequiredMixin, View):
 
     def post(self, request, pk: int, *args, **kwargs):
         company = get_object_or_404(Company, pk=pk)
-        result = research_company(company, force=True)
+        result = research_company(company, force=True, user=request.user)
         return JsonResponse(result)
 
 
@@ -674,7 +783,7 @@ class ApiCompanyFromJobView(LoginRequiredMixin, View):
         company = get_or_create_company_from_job(posting)
 
         if not company.last_researched_at:
-            _safe_queue_company_research(company.pk)
+            _safe_queue_company_research(company.pk, user_id=request.user.pk)
 
         comp_techs = (
             CompanyTechnology.objects.filter(company=company)
@@ -695,4 +804,189 @@ class ApiCompanyFromJobView(LoginRequiredMixin, View):
                 }
                 for ct in comp_techs
             ],
+        })
+
+
+class ApiCompanySaveView(LoginRequiredMixin, View):
+    """POST /api/companies/<pk>/save/ to bookmark or remove bookmark for current user."""
+
+    def post(self, request, pk: int, *args, **kwargs):
+        company = get_object_or_404(Company, pk=pk)
+        saved, created = SavedCompany.objects.get_or_create(user=request.user, company=company)
+        if not created:
+            saved.delete()
+            is_saved = False
+            action_desc = f"Removed bookmark for {company.name}"
+        else:
+            is_saved = True
+            action_desc = f"Bookmarked company {company.name}"
+
+        UserActivityLog.objects.create(
+            user=request.user,
+            activity_type="company_intel",
+            action="save_company" if is_saved else "unsave_company",
+            description=action_desc,
+            metadata={"company_id": company.pk, "company_name": company.name},
+        )
+        return JsonResponse({"saved": is_saved, "company_id": company.pk})
+
+
+class ApiUserCompanyIntelListView(LoginRequiredMixin, View):
+    """GET /api/company-intel/ to list current user's research records.
+    POST /api/company-intel/ to save notes or research report.
+    """
+
+    def get(self, request, *args, **kwargs):
+        intels = CompanyIntel.objects.filter(user=request.user).order_by("-updated_at")
+        results = [
+            {
+                "id": item.pk,
+                "company_id": item.company_id,
+                "company_name": item.company_name,
+                "research_data": item.research_data,
+                "notes": item.notes,
+                "created_at": item.created_at.isoformat(),
+                "updated_at": item.updated_at.isoformat(),
+            }
+            for item in intels
+        ]
+        return JsonResponse({"results": results, "total": len(results)})
+
+    def post(self, request, *args, **kwargs):
+        try:
+            payload = json.loads(request.body.decode("utf-8")) if request.body else {}
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Invalid JSON body"}, status=400)
+
+        company_id = payload.get("company_id")
+        company_name = payload.get("company_name", "").strip()
+        notes = payload.get("notes", "").strip()
+        research_data = payload.get("research_data", {})
+
+        if not company_name and not company_id:
+            return JsonResponse({"error": "Company name or company_id required"}, status=400)
+
+        company = get_object_or_404(Company, pk=company_id) if company_id else None
+        if company and not company_name:
+            company_name = company.name
+
+        intel = CompanyIntel.objects.create(
+            user=request.user,
+            company=company,
+            company_name=company_name,
+            notes=notes,
+            research_data=research_data,
+        )
+
+        UserActivityLog.objects.create(
+            user=request.user,
+            activity_type="company_intel",
+            action="company_intel_created",
+            description=f"Saved company intelligence for {company_name}",
+            metadata={"intel_id": intel.pk, "company_name": company_name},
+        )
+
+        return JsonResponse({
+            "id": intel.pk,
+            "company_name": intel.company_name,
+            "created_at": intel.created_at.isoformat(),
+        }, status=201)
+
+
+class ApiUserCompanyIntelDetailView(LoginRequiredMixin, View):
+    """GET, PUT, PATCH, DELETE /api/company-intel/<pk>/
+    Enforces strict object-level user ownership: get_object_or_404(CompanyIntel, pk=pk, user=request.user).
+    """
+
+    def get(self, request, pk: int, *args, **kwargs):
+        intel = get_object_or_404(CompanyIntel, pk=pk, user=request.user)
+        return JsonResponse({
+            "id": intel.pk,
+            "company_id": intel.company_id,
+            "company_name": intel.company_name,
+            "research_data": intel.research_data,
+            "notes": intel.notes,
+            "created_at": intel.created_at.isoformat(),
+            "updated_at": intel.updated_at.isoformat(),
+        })
+
+    def put(self, request, pk: int, *args, **kwargs):
+        intel = get_object_or_404(CompanyIntel, pk=pk, user=request.user)
+        try:
+            payload = json.loads(request.body.decode("utf-8")) if request.body else {}
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Invalid JSON body"}, status=400)
+
+        if "notes" in payload:
+            intel.notes = payload["notes"]
+        if "research_data" in payload:
+            intel.research_data = payload["research_data"]
+        intel.save()
+
+        UserActivityLog.objects.create(
+            user=request.user,
+            activity_type="company_intel",
+            action="company_intel_updated",
+            description=f"Updated company intelligence for {intel.company_name}",
+            metadata={"intel_id": intel.pk},
+        )
+        return JsonResponse({"id": intel.pk, "updated": True})
+
+    def patch(self, request, pk: int, *args, **kwargs):
+        return self.put(request, pk, *args, **kwargs)
+
+    def delete(self, request, pk: int, *args, **kwargs):
+        intel = get_object_or_404(CompanyIntel, pk=pk, user=request.user)
+        company_name = intel.company_name
+        intel.delete()
+
+        UserActivityLog.objects.create(
+            user=request.user,
+            activity_type="company_intel",
+            action="company_intel_deleted",
+            description=f"Deleted company intelligence for {company_name}",
+            metadata={"deleted_id": pk},
+        )
+        return JsonResponse({"deleted": True, "id": pk})
+
+
+class ApiUserActivityLogView(LoginRequiredMixin, View):
+    """GET /api/activities/ - list current user's activity logs."""
+
+    def get(self, request, *args, **kwargs):
+        logs = UserActivityLog.objects.filter(user=request.user).order_by("-created_at")[:50]
+        return JsonResponse({
+            "results": [
+                {
+                    "id": l.pk,
+                    "activity_type": l.activity_type,
+                    "action": l.action,
+                    "description": l.description,
+                    "metadata": l.metadata,
+                    "created_at": l.created_at.isoformat(),
+                }
+                for l in logs
+            ],
+            "total": logs.count(),
+        })
+
+
+class ApiUserSearchHistoryView(LoginRequiredMixin, View):
+    """GET /api/search-history/ - list current user's search history."""
+
+    def get(self, request, *args, **kwargs):
+        history = UserSearchHistory.objects.filter(user=request.user).order_by("-created_at")[:50]
+        return JsonResponse({
+            "results": [
+                {
+                    "id": h.pk,
+                    "search_type": h.search_type,
+                    "query": h.query,
+                    "filters": h.filters,
+                    "results_count": h.results_count,
+                    "created_at": h.created_at.isoformat(),
+                }
+                for h in history
+            ],
+            "total": history.count(),
         })

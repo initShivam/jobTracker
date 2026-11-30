@@ -1,2 +1,17 @@
 {% extends "base.html" %}
-{% block content %}<section class="max-w-xl mx-auto px-4 py-12"><div class="bg-white border rounded-2xl p-6"><h1 class="text-xl font-bold">Delete resume?</h1><p class="my-4 text-sm text-slate-600">Delete “{{ object.title }}” permanently?</p><form method="post">{% csrf_token %}<button class="px-4 py-2 rounded-lg bg-rose-600 text-white">Delete</button> <a href="{% url 'resume_builder' %}">Cancel</a></form></div></section>{% endblock %}
+{% block title %}Delete Resume{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-12">
+  <div class="bg-white rounded-2xl border border-rose-200/80 shadow-card p-6 sm:p-8 text-center">
+    <div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center mx-auto text-xl font-bold">!</div>
+    <h1 class="mt-5 text-xl font-extrabold text-slate-900">Delete resume?</h1>
+    <p class="mt-2 text-sm text-slate-500">Delete “{{ object.title }}” permanently? This draft cannot be recovered once removed.</p>
+    <form method="post" class="mt-6 flex items-center justify-center gap-3">
+      {% csrf_token %}
+      {% url 'resume_builder' as resume_builder_url %}
+      {% include "includes/back_button.html" with url=resume_builder_url label="Cancel" %}
+      <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold border-0 cursor-pointer transition">Delete permanently</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

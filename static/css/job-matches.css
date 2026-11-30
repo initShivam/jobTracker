@@ -33,8 +33,16 @@
   gap: 1rem;
 }
 
-.jm-page-header { margin-bottom: 1.75rem; }
-.jm-heading { min-width: 0; }
+.jm-page-header {
+  margin-bottom: 1.75rem;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.jm-heading {
+  min-width: 0;
+  background: transparent !important;
+}
 .jm-heading h1,
 .jm-filter-header h2,
 .jm-results-heading h2,

@@ -292,13 +292,13 @@ def expire_stale_job_postings(self):
     acks_late=True,
     max_retries=3,
 )
-def research_company_technology_task(self, company_id: int, force: bool = False):
+def research_company_technology_task(self, company_id: int, force: bool = False, user_id: int | None = None):
     """Run technology intelligence research on a specific company in the background with lock."""
     from django.core.cache import cache
     from applications.models import Company
     from applications.services.company_intelligence.pipeline import research_company
 
-    lock_key = f"company-research:lock:{company_id}"
+    lock_key = f"user:{user_id}:company-research:lock:{company_id}" if user_id else f"company-research:lock:{company_id}"
     lock_token = str(timezone.now().timestamp())
     # Acquire lock for up to 10 minutes to prevent duplicate concurrent research
     if not cache.add(lock_key, lock_token, timeout=600):
@@ -307,7 +307,7 @@ def research_company_technology_task(self, company_id: int, force: bool = False)
 
     try:
         company = Company.objects.get(pk=company_id)
-        result = research_company(company, force=force)
+        result = research_company(company, force=force, user_id=user_id)
         return result
     except Company.DoesNotExist:
         return {"status": "missing", "company_id": company_id}

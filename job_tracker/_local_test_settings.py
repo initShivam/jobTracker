@@ -30,6 +30,7 @@ GROQ_API_KEY = None
 EMAIL_AI_API_KEY = None
 GOOGLE_OAUTH_CLIENT_ID = "test-client-id"
 GOOGLE_OAUTH_CLIENT_SECRET = "test-client-secret"
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 
 CELERY_TASK_EAGER_PROPAGATES = True
 DEBUG = True

@@ -1,15 +1,20 @@
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.models import User
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.core.exceptions import SuspiciousFileOperation
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from django.views import View
-from django.views.generic import CreateView, UpdateView
-from .forms import RegisterForm, ProfileForm, ProfileResumeReviewForm
+from django.views.generic import CreateView, UpdateView, TemplateView
+from .forms import RegisterForm, LoginForm, ProfileForm, ProfileResumeReviewForm
 from .models import Profile
+from .tokens import email_verification_token_generator
+from .emails import send_verification_email
 from applications.services.resume_profile_import import extract_profile_suggestions
 from applications.services.resume_ai import ResumeAnalysisError
 from applications.services.resume_extractor import ResumeExtractionError
@@ -17,7 +22,7 @@ from applications.services.resume_extractor import ResumeExtractionError
 class RegisterView(CreateView):
     form_class = RegisterForm
     template_name = "accounts/register.html"
-    success_url = reverse_lazy("dashboard")
+    success_url = reverse_lazy("email_verification_sent")
 
     def dispatch(self, request, *args, **kwargs):
         # Already-authenticated users must not be able to register a second account.
@@ -26,16 +31,28 @@ class RegisterView(CreateView):
         return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
-        user = form.save()
+        user = form.save(commit=False)
+        user.is_active = False  # Require email verification before account activation
+        user.save()
 
-        login(self.request, user)
+        # Send verification email with secure activation link
+        sent = send_verification_email(self.request, user)
 
-        messages.success(
-            self.request,
-            "Account created successfully."
-        )
+        # Preserve email in session for the confirmation screen
+        self.request.session["verification_email"] = user.email
 
-        return redirect("dashboard")
+        if sent:
+            messages.success(
+                self.request,
+                "Account created! We've sent a verification email to complete your registration."
+            )
+        else:
+            messages.warning(
+                self.request,
+                "Account created, but we could not deliver the verification email immediately. Please use resend verification."
+            )
+
+        return redirect("email_verification_sent")
 
     def form_invalid(self, form):
         messages.error(
@@ -45,7 +62,98 @@ class RegisterView(CreateView):
 
         return super().form_invalid(form)
 
+
+class EmailVerificationSentView(TemplateView):
+    template_name = "accounts/email_verification_sent.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["email"] = self.request.GET.get(
+            "email", self.request.session.get("verification_email", "")
+        )
+        return context
+
+
+class VerifyEmailView(View):
+    def get(self, request, uidb64, token, *args, **kwargs):
+        try:
+            uid = force_str(urlsafe_base64_decode(uidb64))
+            user = User.objects.get(pk=uid)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            user = None
+
+        if user is not None and email_verification_token_generator.check_token(user, token):
+            user.is_active = True
+            user.save(update_fields=["is_active"])
+            if hasattr(user, "profile"):
+                user.profile.email_verified = True
+                user.profile.save(update_fields=["email_verified", "updated_at"])
+
+            login(request, user)
+            messages.success(
+                request,
+                "Your email has been successfully verified! Welcome to Nexaris."
+            )
+            return redirect("dashboard")
+
+        if user is not None and user.is_active:
+            messages.info(
+                request,
+                "Your email is already verified. Please sign in to your account."
+            )
+            return redirect("login")
+
+        return render(request, "accounts/email_verification_invalid.html", {"user": user})
+
+
+class ResendVerificationEmailView(View):
+    template_name = "accounts/resend_verification_email.html"
+
+    def get(self, request, *args, **kwargs):
+        email = request.GET.get(
+            "email", request.session.get("verification_email", "")
+        )
+        return render(request, self.template_name, {"email": email})
+
+    def post(self, request, *args, **kwargs):
+        email = request.POST.get("email", "").strip().lower()
+        if not email:
+            messages.error(request, "Please enter your email address.")
+            return render(request, self.template_name, {"email": email})
+
+        user = User.objects.filter(email__iexact=email).first()
+        if user:
+            if not user.is_active:
+                sent = send_verification_email(request, user)
+                request.session["verification_email"] = user.email
+                if sent:
+                    messages.success(
+                        request,
+                        f"A fresh verification link has been sent to {user.email}."
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        "Could not send email right now. Please try again shortly."
+                    )
+                return redirect("email_verification_sent")
+            else:
+                messages.info(
+                    request,
+                    "This account is already verified. You can log in directly."
+                )
+                return redirect("login")
+
+        # Safe response to prevent account enumeration
+        messages.info(
+            request,
+            "If an account exists with this email address, a verification link has been sent."
+        )
+        return redirect("email_verification_sent")
+
+
 class UserLoginView(LoginView):
+    form_class = LoginForm
     template_name = "accounts/login.html"
     redirect_authenticated_user = True
 
@@ -63,11 +171,21 @@ class UserLoginView(LoginView):
         return super().form_valid(form)
 
     def form_invalid(self, form):
-
-        messages.error(
-            self.request,
-            "Invalid username or password."
-        )
+        inactive = False
+        for error in form.non_field_errors():
+            if "verified" in str(error).lower() or "inactive" in str(error).lower():
+                inactive = True
+                break
+        if inactive:
+            messages.error(
+                self.request,
+                "Your email has not been verified yet. Please check your inbox or request a new verification link below."
+            )
+        else:
+            messages.error(
+                self.request,
+                "Invalid username or password."
+            )
 
         return super().form_invalid(form)
 from django.http import HttpResponseNotAllowed
@@ -127,12 +245,24 @@ class ProfileView(LoginRequiredMixin, UpdateView):
         return context
 
     def form_valid(self, form):
+        response = super().form_valid(form)
+
+        # If a resume was uploaded or changed, refresh candidate matching evidence
+        if "resume" in form.changed_data and form.instance.resume:
+            try:
+                from applications.services.job_discovery.profile_evidence import refresh_candidate_snapshot
+                from applications.job_views import _queue_user_recommendation_refresh
+                refresh_candidate_snapshot(self.request.user)
+                _queue_user_recommendation_refresh(self.request.user)
+            except Exception:
+                pass
+
         messages.success(
             self.request,
             "Profile updated successfully."
         )
 
-        return super().form_valid(form)
+        return response
 
 
 class ProfileResumeImportView(LoginRequiredMixin, View):

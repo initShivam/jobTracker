@@ -24,6 +24,8 @@ from .models import (
     JobPreference,
     JobRecommendation,
     SavedJob,
+    UserActivityLog,
+    UserSearchHistory,
 )
 
 
@@ -37,9 +39,10 @@ def _queue_user_recommendation_refresh(user):
 
     try:
         rebuild_user_recommendations.delay(user.pk)
-    except Exception:
-        logger.exception(
-            "recommendation refresh could not be queued after preference update",
+    except Exception as exc:
+        logger.warning(
+            "recommendation refresh could not be queued (broker offline): %s",
+            exc,
             extra={"user_id": user.pk},
         )
 from .services.job_discovery.base import JobProviderError
@@ -98,6 +101,21 @@ class JobMatchesView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        has_profile_resume = bool(getattr(getattr(self.request.user, "profile", None), "resume", None))
+        snapshot = get_candidate_snapshot(self.request.user)
+        if has_profile_resume and snapshot is None:
+            try:
+                snapshot = refresh_candidate_snapshot(self.request.user)
+            except Exception as exc:
+                logger.info("Auto snapshot refresh skipped: %s", exc)
+
+        if snapshot is not None and not _recommendation_queryset(self.request.user).exists():
+            try:
+                from .services.job_discovery.sync import rebuild_recommendations
+                rebuild_recommendations(self.request.user)
+            except Exception as exc:
+                logger.info("Auto recommendation build skipped: %s", exc)
+
         queryset, filter_form = _apply_recommendation_filters(
             _recommendation_queryset(self.request.user),
             self.request,
@@ -150,14 +168,14 @@ class JobMatchesView(LoginRequiredMixin, TemplateView):
                 "paginator": paginator,
                 "filter_form": filter_form,
                 "preferences": get_job_preference(self.request.user),
-                "snapshot": get_candidate_snapshot(self.request.user),
+                "snapshot": snapshot or get_candidate_snapshot(self.request.user),
                 "provider_name": provider_name,
                 "provider_configured": provider_configured,
                 "provider_is_demo": provider_is_demo,
                 "provider_attribution_url": provider_attribution_url,
                 "provider_documentation_url": provider_documentation_url,
                 "provider_errors": provider_errors,
-                "has_profile_resume": bool(getattr(getattr(self.request.user, "profile", None), "resume", None)),
+                "has_profile_resume": has_profile_resume,
                 "saved_posting_ids": saved_posting_ids,
                 "result_count": paginator.count,
                 "filter_query": filter_query.urlencode(),
@@ -181,6 +199,13 @@ class JobPreferenceView(LoginRequiredMixin, FormView):
         preference.user = self.request.user
         preference.save()
         _queue_user_recommendation_refresh(self.request.user)
+        UserActivityLog.objects.create(
+            user=self.request.user,
+            activity_type="job_preferences",
+            action="updated_preferences",
+            description="Job matching preferences saved.",
+            metadata={"target_roles": preference.target_roles, "locations": preference.locations},
+        )
         messages.success(self.request, "Job matching preferences saved.")
         return super().form_valid(form)
 
@@ -410,8 +435,22 @@ class ApiJobSaveView(LoginRequiredMixin, View):
         if not created:
             saved.delete()
             payload = {"saved": False, "job_id": posting.pk}
+            UserActivityLog.objects.create(
+                user=request.user,
+                activity_type="job_save",
+                action="unsaved_job",
+                description=f"Removed saved job: {posting.title} at {posting.company_name}",
+                metadata={"job_id": posting.pk},
+            )
         else:
             payload = {"saved": True, "job_id": posting.pk}
+            UserActivityLog.objects.create(
+                user=request.user,
+                activity_type="job_save",
+                action="saved_job",
+                description=f"Saved job: {posting.title} at {posting.company_name}",
+                metadata={"job_id": posting.pk},
+            )
         if "text/html" in request.headers.get("Accept", ""):
             referer = request.META.get("HTTP_REFERER")
             if referer and url_has_allowed_host_and_scheme(
@@ -478,6 +517,13 @@ class ApiJobPreferenceView(LoginRequiredMixin, View):
             return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
         preference = form.save()
         _queue_user_recommendation_refresh(request.user)
+        UserActivityLog.objects.create(
+            user=request.user,
+            activity_type="job_preferences",
+            action="updated_preferences",
+            description="Updated job matching preferences via API",
+            metadata={"target_roles": preference.target_roles, "locations": preference.locations},
+        )
         return JsonResponse({"saved": True, "remote_scope": preference.remote_scope})
 
 

@@ -292,10 +292,11 @@
       </div>
 
       {% if is_paginated %}
-      <div class="flex items-center gap-1">
+      <div class="flex items-center gap-2">
         {% if page_obj.has_previous %}
-          <a href="?q={{ query }}&status={{ status }}&employment_type={{ employment_type }}&source={{ source }}&page={{ page_obj.previous_page_number }}" class="inline-flex items-center justify-center px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 no-underline font-medium">
-            Previous
+          <a href="?q={{ query }}&status={{ status }}&employment_type={{ employment_type }}&source={{ source }}&page={{ page_obj.previous_page_number }}" class="app-back-button text-xs py-1 px-2.5">
+            <svg class="app-back-icon w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
+            <span>Previous</span>
           </a>
         {% endif %}
 

@@ -1,0 +1,13 @@
+<a href="{{ url }}"
+   class="app-back-button group inline-flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer no-underline {{ extra_class }}"
+   {% if aria_label %}aria-label="{{ aria_label }}"{% else %}aria-label="{{ label }}"{% endif %}>
+  <svg class="app-back-icon w-4 h-4 shrink-0 transition-transform duration-200 group-hover:-translate-x-1"
+       fill="none"
+       stroke="currentColor"
+       stroke-width="2.2"
+       viewBox="0 0 24 24"
+       aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+  </svg>
+  <span>{{ label }}</span>
+</a>

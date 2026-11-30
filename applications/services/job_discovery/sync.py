@@ -675,7 +675,14 @@ def refresh_for_user(
         if adapter is not None:
             result = sync_postings(preferences, adapter=adapter, max_pages=max_pages)
         else:
-            result = sync_configured_postings(preferences, max_pages=max_pages)
+            try:
+                result = sync_configured_postings(preferences, max_pages=max_pages)
+            except JobProviderConfigurationError as exc:
+                result = SyncResult(
+                    provider="local",
+                    errors=[str(exc)],
+                    completed=False,
+                )
         result.recommendations = rebuild_recommendations(user)
         return result
     finally:

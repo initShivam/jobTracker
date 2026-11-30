@@ -33,10 +33,8 @@
         </svg>
         <span>Delete</span>
       </a>
-      <a href="{% url 'application_list' %}"
-         class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition no-underline">
-        <span>Back to List</span>
-      </a>
+      {% url 'application_list' as app_list_url %}
+      {% include "includes/back_button.html" with url=app_list_url label="Back to Applications" %}
     </div>
   </div>
 

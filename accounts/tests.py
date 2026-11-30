@@ -137,3 +137,124 @@ class PasswordResetFlowTest(TestCase):
         self.assertRedirects(response, reverse("password_reset_complete"))
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("NewSecurePassword456!"))
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    SECURE_SSL_REDIRECT=False,
+)
+class EmailVerificationFlowTest(TestCase):
+    def setUp(self):
+        self.client = Client()
+
+    def test_registration_creates_inactive_user_and_sends_verification_email(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "first_name": "Alice",
+                "last_name": "Smith",
+                "username": "alicesmith",
+                "email": "alice@example.com",
+                "password1": "SecurePass123!@",
+                "password2": "SecurePass123!@",
+            },
+        )
+        self.assertRedirects(response, reverse("email_verification_sent"))
+
+        user = User.objects.get(username="alicesmith")
+        self.assertFalse(user.is_active)
+        self.assertFalse(user.profile.email_verified)
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
+        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+
+    def test_inactive_user_cannot_login(self):
+        User.objects.create_user(
+            username="inactiveuser",
+            email="inactive@example.com",
+            password="SecurePass123!@",
+            is_active=False,
+        )
+        response = self.client.post(
+            reverse("login"),
+            {"username": "inactiveuser", "password": "SecurePass123!@"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    def test_valid_verification_link_activates_user_and_logs_in(self):
+        self.client.post(
+            reverse("register"),
+            {
+                "first_name": "Bob",
+                "last_name": "Jones",
+                "username": "bobjones",
+                "email": "bob@example.com",
+                "password1": "SecurePass123!@",
+                "password2": "SecurePass123!@",
+            },
+        )
+        user = User.objects.get(username="bobjones")
+        self.assertFalse(user.is_active)
+
+        verification_url = next(
+            line.strip() for line in mail.outbox[0].body.splitlines()
+            if "/accounts/verify-email/" in line
+        )
+        response = self.client.get(verification_url, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse("dashboard"))
+
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.profile.email_verified)
+        self.assertEqual(response.wsgi_request.user, user)
+
+    def test_invalid_or_tampered_token_rejected(self):
+        User.objects.create_user(
+            username="charlie",
+            email="charlie@example.com",
+            password="SecurePass123!@",
+            is_active=False,
+        )
+        response = self.client.get("/accounts/verify-email/MQ/invalid-token-here/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/email_verification_invalid.html")
+
+        user = User.objects.get(username="charlie")
+        self.assertFalse(user.is_active)
+
+    def test_resend_verification_email_for_inactive_user(self):
+        User.objects.create_user(
+            username="dan",
+            email="dan@example.com",
+            password="SecurePass123!@",
+            is_active=False,
+        )
+        mail.outbox.clear()
+
+        response = self.client.post(
+            reverse("resend_verification_email"),
+            {"email": "dan@example.com"},
+        )
+        self.assertRedirects(response, reverse("email_verification_sent"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["dan@example.com"])
+
+    def test_resend_verification_email_already_active_user(self):
+        User.objects.create_user(
+            username="active_eve",
+            email="eve@example.com",
+            password="SecurePass123!@",
+            is_active=True,
+        )
+        mail.outbox.clear()
+
+        response = self.client.post(
+            reverse("resend_verification_email"),
+            {"email": "eve@example.com"},
+        )
+        self.assertRedirects(response, reverse("login"))
+        self.assertEqual(len(mail.outbox), 0)
+

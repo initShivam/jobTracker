@@ -1,4 +1,5 @@
 from django.db import models
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.utils import timezone
 import uuid
@@ -993,6 +994,13 @@ class ResearchRun(models.Model):
         on_delete=models.CASCADE,
         related_name="research_runs",
     )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="research_runs",
+    )
     status = models.CharField(
         max_length=15,
         choices=RESEARCH_RUN_STATUS_CHOICES,
@@ -1015,6 +1023,7 @@ class ResearchRun(models.Model):
                 name="research_run_company_idx",
             ),
             models.Index(fields=["status"], name="research_run_status_idx"),
+            models.Index(fields=["user", "-started_at"], name="research_run_user_idx"),
         ]
 
     def __str__(self):
@@ -1154,4 +1163,113 @@ class CompanyDiscoveryCursor(models.Model):
 
     def __str__(self):
         return f"{self.source_name}:{self.country_code} (offset={self.current_offset})"
+
+
+class CompanyIntel(models.Model):
+    """User-specific company intelligence report, notes, and research data."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="company_intelligence",
+    )
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="user_intelligence",
+    )
+    company_name = models.CharField(max_length=255)
+    research_data = models.JSONField(default=dict, blank=True)
+    notes = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["user", "company_name"], name="company_intel_user_name_idx"),
+            models.Index(fields=["user", "-updated_at"], name="company_intel_user_time_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} - {self.company_name}"
+
+
+class SavedCompany(models.Model):
+    """User-specific bookmarked or saved company."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_companies",
+    )
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="saved_by_users",
+    )
+    note = models.TextField(blank=True, default="")
+    saved_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("user", "company")
+        ordering = ["-saved_at"]
+        indexes = [
+            models.Index(fields=["user", "-saved_at"], name="saved_comp_user_time_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} saved {self.company.name}"
+
+
+class UserActivityLog(models.Model):
+    """User-specific activity log tracking actions across the application."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="activity_logs",
+    )
+    activity_type = models.CharField(max_length=50)  # e.g., 'application', 'resume', 'company_intel', 'job_search'
+    action = models.CharField(max_length=100)
+    description = models.CharField(max_length=255)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"], name="user_act_user_time_idx"),
+            models.Index(fields=["user", "activity_type"], name="user_act_user_type_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} - {self.action} ({self.activity_type})"
+
+
+class UserSearchHistory(models.Model):
+    """User-specific search history for jobs, companies, and discovery."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="search_history",
+    )
+    search_type = models.CharField(max_length=50)  # 'company', 'job'
+    query = models.CharField(max_length=255)
+    filters = models.JSONField(default=dict, blank=True)
+    results_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"], name="user_search_user_time_idx"),
+            models.Index(fields=["user", "search_type"], name="user_search_user_type_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username} searched '{self.query}' ({self.search_type})"
 

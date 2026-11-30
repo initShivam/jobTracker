@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 {% block content %}
-<div class="resume-builder-shell rb-preview-page"><header class="rb-heading"><div><span class="rb-eyebrow">RESUME PREVIEW</span><h1>{{ resume.title }}</h1><p>{{ resume.target_role|default:"Professional resume" }} · {{ resume.get_template_display }}</p></div><div class="rb-preview-tools"><a class="rb-button rb-button-light" href="{% url 'resume_builder_edit' resume.pk %}">Edit resume</a><button class="rb-button" type="button" onclick="window.print()">Download PDF</button></div></header>
+<div class="resume-builder-shell rb-preview-page">
+  <div class="mb-4">
+    {% url 'resume_builder' as resume_builder_url %}
+    {% include "includes/back_button.html" with url=resume_builder_url label="Back to Resume Builder" %}
+  </div>
+  <header class="rb-heading bg-transparent border-0 shadow-none"><div><span class="rb-eyebrow">RESUME PREVIEW</span><h1>{{ resume.title }}</h1><p>{{ resume.target_role|default:"Professional resume" }} · {{ resume.get_template_display }}</p></div><div class="rb-preview-tools"><a class="rb-button rb-button-light" href="{% url 'resume_builder_edit' resume.pk %}">Edit resume</a><button class="rb-button" type="button" onclick="window.print()">Download PDF</button></div></header>
   <article id="print-resume" class="rb-live-paper rb-print-paper rb-template-{{ resume.template }}">
     {% with personal=resume.content.personal %}<div class="rb-paper-name">{{ personal.name|default:request.user.get_full_name|default:request.user.username }}</div>{% if personal.headline %}<h2 class="rb-print-headline">{{ personal.headline }}</h2>{% endif %}<div class="rb-paper-contact">{% if personal.email %}{{ personal.email }}{% endif %}{% if personal.phone %} · {{ personal.phone }}{% endif %}{% if personal.location %} · {{ personal.location }}{% endif %}{% if personal.linkedin %} · {{ personal.linkedin }}{% endif %}{% if personal.github %} · {{ personal.github }}{% endif %}{% if personal.portfolio %} · {{ personal.portfolio }}{% endif %}</div>{% endwith %}
     <div class="rb-paper-body">

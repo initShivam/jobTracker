@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
@@ -8,6 +8,22 @@ import re
 from applications.validators import validate_resume_upload
 
 from .models import Profile
+
+
+class LoginForm(AuthenticationForm):
+    def confirm_login_allowed(self, user):
+        if not user.is_active:
+            raise ValidationError(
+                "Your email has not been verified yet. Please check your inbox or resend the verification link.",
+                code="inactive",
+            )
+        super().confirm_login_allowed(user)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "form-control"
+
 
 
 class RegisterForm(UserCreationForm):

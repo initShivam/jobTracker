@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Verification Link Invalid · Nexaris{% endblock %}
+
+{% block extra_css %}
+<style>
+  body {
+    background-image: url("{% static 'bg.png' %}");
+    background-position: center;
+    background-size: cover;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+  .shadow-card {
+    box-shadow: 0 15px 35px -10px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(226, 232, 240, 0.8);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 sm:p-6 lg:p-8 bg-slate-50/70">
+  <div class="w-full max-w-lg bg-white rounded-2xl shadow-card p-6 sm:p-10 border border-slate-200/80 text-center">
+    
+    <!-- Warning Badge -->
+    <div class="mx-auto w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center mb-6 shadow-sm">
+      <svg class="w-8 h-8 text-rose-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+      </svg>
+    </div>
+
+    <!-- Heading -->
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-2">Invalid or expired link</h1>
+    
+    <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+      This verification link is invalid, has already been used, or has expired. Please request a new verification link below to activate your account.
+    </p>
+
+    <!-- Actions -->
+    <div class="border-t border-slate-100 pt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+      <a href="{% url 'resend_verification_email' %}" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition shadow-sm shadow-orange-500/25 no-underline">
+        Resend verification email
+      </a>
+      {% url 'login' as login_url %}
+      {% include "includes/back_button.html" with url=login_url label="Back to Sign In" extra_class="w-full sm:w-auto justify-center" %}
+    </div>
+
+  </div>
+</div>
+{% endblock %}

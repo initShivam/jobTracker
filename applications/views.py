@@ -21,7 +21,7 @@ import os
 import json
 
 from .forms import JobApplicationForm, ResumeAnalysisForm, ResumeImportForm, StructuredResumeForm
-from .models import JobApplication, Resume, ResumeAnalysis
+from .models import JobApplication, Resume, ResumeAnalysis, UserActivityLog
 from .services.resume_ai import ResumeAnalysisError, improve_resume_section, parse_resume
 from .services.resume_extractor import ResumeExtractionError, extract_resume_text
 from .services.resume_pipeline import run_resume_analysis
@@ -354,13 +354,19 @@ class ApplicationCreateView(LoginRequiredMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.user = self.request.user
-
+        response = super().form_valid(form)
+        UserActivityLog.objects.create(
+            user=self.request.user,
+            activity_type="application",
+            action="application_created",
+            description=f"Created application for {form.instance.role} at {form.instance.company}",
+            metadata={"application_id": self.object.pk},
+        )
         messages.success(
             self.request,
             "Application added successfully."
         )
-
-        return super().form_valid(form)
+        return response
 
 
 # ==========================================
@@ -379,13 +385,19 @@ class ApplicationUpdateView(LoginRequiredMixin, UpdateView):
         )
 
     def form_valid(self, form):
-
+        response = super().form_valid(form)
+        UserActivityLog.objects.create(
+            user=self.request.user,
+            activity_type="application",
+            action="application_updated",
+            description=f"Updated application for {form.instance.role} at {form.instance.company}",
+            metadata={"application_id": self.object.pk},
+        )
         messages.success(
             self.request,
             "Application updated successfully."
         )
-
-        return super().form_valid(form)
+        return response
 
 
 # Delete Application
@@ -403,13 +415,21 @@ class ApplicationDeleteView(LoginRequiredMixin, DeleteView):
         )
 
     def form_valid(self, form):
-
+        company_name = self.object.company
+        obj_pk = self.object.pk
+        response = super().form_valid(form)
+        UserActivityLog.objects.create(
+            user=self.request.user,
+            activity_type="application",
+            action="application_deleted",
+            description=f"Deleted application for {company_name}",
+            metadata={"application_id": obj_pk},
+        )
         messages.success(
             self.request,
             "Application deleted successfully."
         )
-
-        return super().form_valid(form)
+        return response
 
 
 # Resume Download View
@@ -558,6 +578,13 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
             analysis.status = "completed"
             analysis.error_message = ""
             analysis.save()
+            UserActivityLog.objects.create(
+                user=owner,
+                activity_type="resume_analysis",
+                action="analysis_completed",
+                description=f"Generated ATS analysis (score: {analysis.match_score}%)",
+                metadata={"analysis_id": analysis.pk, "score": analysis.match_score},
+            )
         except Exception:
             # Result materialization is part of the analysis operation.  If a
             # schema change or database error occurs here, persist a safe

@@ -129,9 +129,10 @@ class EmailSyncService:
             return stats
 
         except (TokenRevokedError, TokenError) as tok_err:
+            email_account.is_active = False
             email_account.last_sync_status = "failed"
             email_account.last_sync_error = str(tok_err)
-            email_account.save(update_fields=["last_sync_status", "last_sync_error"])
+            email_account.save(update_fields=["is_active", "last_sync_status", "last_sync_error"])
             return {"status": "failed", "error": str(tok_err)}
 
         except GmailRateLimitError as rate_err:

@@ -160,3 +160,35 @@ class GmailOAuthTests(TestCase):
         account.refresh_from_db()
         self.assertFalse(account.is_active)
         self.assertIn("revoked", account.last_sync_error.lower())
+
+    def test_token_decryption_failure_deactivates_account(self):
+        account = EmailAccount.objects.create(
+            user=self.user_a,
+            email_address="usera@gmail.com",
+            encrypted_refresh_token="gAAAAABinvalid-or-corrupted-ciphertext-padding",
+            is_active=True,
+        )
+
+        with self.assertRaises(TokenRevokedError):
+            TokenManager.get_valid_access_token(account)
+
+        account.refresh_from_db()
+        self.assertFalse(account.is_active)
+        self.assertEqual(account.last_sync_status, "failed")
+        self.assertIn("could not be decrypted", account.last_sync_error.lower())
+
+    def test_disconnect_succeeds_even_when_token_is_undecryptable(self):
+        account = EmailAccount.objects.create(
+            user=self.user_a,
+            email_address="usera@gmail.com",
+            encrypted_refresh_token="gAAAAABundecryptable-token-data",
+            is_active=False,
+        )
+
+        self.client.login(username="usera", password="passwordA123!")
+        response = self.client.post(reverse("email_integration:disconnect"))
+        self.assertEqual(response.status_code, 302)
+
+        account.refresh_from_db()
+        self.assertFalse(account.is_active)
+        self.assertEqual(account.encrypted_refresh_token, "")

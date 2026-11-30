@@ -27,12 +27,26 @@ def _read_bytes(file_obj: BinaryIO) -> bytes:
             raise ResumeExtractionError("Resume size cannot exceed 5 MB.")
 
         if hasattr(file_obj, "open") and not isinstance(file_obj, (bytes, bytearray)):
-            file_obj.open("rb")
+            try:
+                file_obj.open("rb")
+            except TypeError:
+                try:
+                    file_obj.open()
+                except Exception:
+                    pass
+            except Exception:
+                pass
         if hasattr(file_obj, "seek"):
-            file_obj.seek(0)
+            try:
+                file_obj.seek(0)
+            except Exception:
+                pass
         content = file_obj.read(5 * 1024 * 1024 + 1)
         if hasattr(file_obj, "seek"):
-            file_obj.seek(0)
+            try:
+                file_obj.seek(0)
+            except Exception:
+                pass
     except ResumeExtractionError:
         raise
     except Exception as exc:
@@ -127,8 +141,14 @@ def _read_docx(content: bytes) -> str:
 def extract_resume_text(file_obj: BinaryIO) -> str:
     """Extract bounded text without making the uploaded file public or executable."""
 
-    extension = os.path.splitext(_file_name(file_obj))[1].lower()
+    raw_name = _file_name(file_obj).split("?")[0]
+    extension = os.path.splitext(raw_name)[1].lower()
     content = _read_bytes(file_obj)
+    if not extension:
+        if content.lstrip().startswith(b"%PDF"):
+            extension = ".pdf"
+        elif content.startswith(b"PK"):
+            extension = ".docx"
     _validate_file_content(extension, content)
 
     text = _read_pdf(content) if extension == ".pdf" else _read_docx(content)

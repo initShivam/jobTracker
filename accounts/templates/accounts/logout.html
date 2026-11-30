@@ -38,25 +38,20 @@
 
                     </p>
 
-                    <form method="post" action="{% url 'logout' %}">
+                    <form method="post" action="{% url 'logout' %}" onsubmit="try { sessionStorage.clear(); const t = localStorage.getItem('theme-preference'); localStorage.clear(); if (t) localStorage.setItem('theme-preference', t); } catch(e){}" class="d-inline-flex align-items-center justify-content-center gap-3">
 
                         {% csrf_token %}
 
                         <button
                             type="submit"
-                            class="btn btn-danger me-2">
+                            class="btn btn-danger">
 
                             Yes, Logout
 
                         </button>
 
-                        <a
-                            href="{% url 'dashboard' %}"
-                            class="btn btn-secondary">
-
-                            Cancel
-
-                        </a>
+                        {% url 'dashboard' as dashboard_url %}
+                        {% include "includes/back_button.html" with url=dashboard_url label="Cancel" %}
 
                     </form>
 

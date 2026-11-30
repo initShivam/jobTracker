@@ -10,9 +10,13 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+
 from applications.models import (
     Company,
     CompanyFact,
+    CompanyIntel,
     CompanyTechnology,
     ResearchRun,
     Technology,
@@ -155,16 +159,23 @@ def research_company(
     adapters: list[CompanySourceAdapter] | None = None,
     *,
     force: bool = False,
+    user_id: int | None = None,
+    user: Any | None = None,
 ) -> dict[str, Any]:
     """Execute collection, normalization, confidence scoring, and persistence for one company."""
     if not getattr(settings, "COMPANY_INTELLIGENCE_ENABLED", True) and not force:
         return {"status": "disabled", "company": company.name}
+
+    if user is None and user_id is not None:
+        user_model = get_user_model()
+        user = user_model.objects.filter(pk=user_id).first()
 
     adapters = adapters or get_default_adapters()
     started_at = timezone.now()
 
     audit = ResearchRun.objects.create(
         company=company,
+        user=user,
         status="running",
         started_at=started_at,
     )
@@ -283,7 +294,7 @@ def research_company(
         ]
     )
 
-    return {
+    result_payload = {
         "status": final_status,
         "company_id": company.pk,
         "company_name": company.name,
@@ -292,3 +303,24 @@ def research_company(
         "sources_succeeded": sources_succeeded,
         "errors": errors,
     }
+
+    if user:
+        cache_key = f"user:{user.pk}:company_intel:{company.name.lower().replace(' ', '_')}"
+        try:
+            cache.set(cache_key, result_payload, timeout=3600)
+        except Exception as cache_exc:
+            logger.debug("Could not cache user company intel: %s", cache_exc)
+
+        try:
+            CompanyIntel.objects.update_or_create(
+                user=user,
+                company=company,
+                defaults={
+                    "company_name": company.name,
+                    "research_data": result_payload,
+                },
+            )
+        except Exception as db_exc:
+            logger.warning("Could not persist CompanyIntel for user %s: %s", user.pk, db_exc)
+
+    return result_payload

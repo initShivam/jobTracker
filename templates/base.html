@@ -383,7 +383,7 @@
 
   </div>
 
-  <!-- Toggle Sidebar JS Script -->
+  <!-- Toggle Sidebar & User Isolation Cleanup Script -->
   <script>
     function toggleSidebar() {
       const sidebar = document.getElementById('app-sidebar');
@@ -399,6 +399,20 @@
         if (backdrop) backdrop.classList.add('hidden');
       }
     }
+
+    // User Data Isolation: Ensure private client-side caches and session states are cleared on logout
+    document.addEventListener('submit', function(e) {
+      if (e.target && e.target.action && e.target.action.includes('logout')) {
+        try {
+          sessionStorage.clear();
+          const theme = localStorage.getItem('theme-preference');
+          localStorage.clear();
+          if (theme) localStorage.setItem('theme-preference', theme);
+        } catch (err) {
+          console.warn('Storage cleanup on logout error:', err);
+        }
+      }
+    });
   </script>
 
   <script src="{% static 'js/notifications.js' %}"></script>

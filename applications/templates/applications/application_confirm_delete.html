@@ -40,10 +40,8 @@
     <!-- Actions -->
     <form method="post" class="m-0 pt-2 flex items-center justify-end gap-3">
       {% csrf_token %}
-      <a href="{% url 'application_detail' object.pk %}"
-         class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold no-underline transition cursor-pointer">
-        Cancel
-      </a>
+      {% url 'application_detail' object.pk as app_detail_url %}
+      {% include "includes/back_button.html" with url=app_detail_url label="Cancel" %}
       <button type="submit"
               class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-semibold shadow-xs transition cursor-pointer border-0 inline-flex items-center gap-1.5">
         <i class="bi bi-trash-fill"></i>

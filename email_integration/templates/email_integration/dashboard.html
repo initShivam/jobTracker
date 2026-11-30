@@ -38,6 +38,22 @@
             <span>Disconnect</span>
           </button>
         </form>
+      {% elif account %}
+        {% if client_configured %}
+          <a href="{% url 'email_integration:connect' %}"
+             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition no-underline">
+            <i class="bi bi-arrow-repeat text-sm"></i>
+            <span>Reconnect Gmail</span>
+          </a>
+        {% endif %}
+        <form method="post" action="{% url 'email_integration:disconnect' %}" onsubmit="return confirm('Are you sure you want to remove this Gmail connection? Existing applications will be preserved.');">
+          {% csrf_token %}
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition">
+            <i class="bi bi-x-circle text-sm"></i>
+            <span>Remove</span>
+          </button>
+        </form>
       {% elif client_configured %}
         <a href="{% url 'email_integration:connect' %}"
            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition no-underline">
@@ -59,6 +75,11 @@
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               Connected
             </span>
+          {% elif account %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              Reconnection Required
+            </span>
           {% else %}
             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
               <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
@@ -69,6 +90,8 @@
         <p class="text-xs text-slate-500 m-0">
           {% if account and account.is_active %}
             Connected as <strong class="text-slate-800">{{ account.email_address }}</strong>
+          {% elif account %}
+            Gmail account <strong class="text-slate-800">{{ account.email_address }}</strong> requires reconnection to resume automatic job synchronization.
           {% else %}
             Connect your Gmail to start automatically capturing your job applications from LinkedIn, Indeed, Naukri, and company portals.
           {% endif %}
@@ -81,6 +104,12 @@
             <i class="bi bi-exclamation-triangle-fill mr-1"></i>
             OAuth credentials not yet configured in <code>.env</code>. Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code>.
           </div>
+        {% elif account %}
+          <a href="{% url 'email_integration:connect' %}"
+             class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shadow-sm transition no-underline">
+            <i class="bi bi-arrow-repeat"></i>
+            <span>Reconnect Gmail Account</span>
+          </a>
         {% else %}
           <a href="{% url 'email_integration:connect' %}"
              class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition no-underline">
@@ -91,36 +120,52 @@
       {% endif %}
     </div>
 
-    {% if account and account.is_active %}
-      <!-- Sync Metrics Grid -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100 text-center">
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-          <span class="text-xs font-medium text-slate-400 block">Last Synced</span>
-          <span class="text-sm font-bold text-slate-800 mt-0.5 block">
-            {% if account.last_synced_at %}
-              {{ account.last_synced_at|date:"d M, H:i" }}
-            {% else %}
-              Never
-            {% endif %}
-          </span>
+    {% if account %}
+      {% if account.last_synced_at or account.emails_processed_count > 0 %}
+        <!-- Sync Metrics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100 text-center">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="text-xs font-medium text-slate-400 block">Last Synced</span>
+            <span class="text-sm font-bold text-slate-800 mt-0.5 block">
+              {% if account.last_synced_at %}
+                {{ account.last_synced_at|date:"d M, H:i" }}
+              {% else %}
+                Never
+              {% endif %}
+            </span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="text-xs font-medium text-slate-400 block">Emails Checked</span>
+            <span class="text-sm font-bold text-slate-800 mt-0.5 block">{{ account.emails_processed_count }}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="text-xs font-medium text-slate-400 block">Applications Imported</span>
+            <span class="text-sm font-bold text-emerald-600 mt-0.5 block">{{ account.applications_imported_count }}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="text-xs font-medium text-slate-400 block">Updates Detected</span>
+            <span class="text-sm font-bold text-blue-600 mt-0.5 block">{{ account.updates_detected_count }}</span>
+          </div>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-          <span class="text-xs font-medium text-slate-400 block">Emails Checked</span>
-          <span class="text-sm font-bold text-slate-800 mt-0.5 block">{{ account.emails_processed_count }}</span>
-        </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-          <span class="text-xs font-medium text-slate-400 block">Applications Imported</span>
-          <span class="text-sm font-bold text-emerald-600 mt-0.5 block">{{ account.applications_imported_count }}</span>
-        </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-          <span class="text-xs font-medium text-slate-400 block">Updates Detected</span>
-          <span class="text-sm font-bold text-blue-600 mt-0.5 block">{{ account.updates_detected_count }}</span>
-        </div>
-      </div>
+      {% endif %}
 
       {% if account.last_sync_error %}
-        <div class="mt-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-          <strong>Notice:</strong> {{ account.last_sync_error }}
+        <div class="mt-4 p-3.5 rounded-xl {% if not account.is_active %}bg-amber-50 border border-amber-200 text-amber-800{% else %}bg-rose-50 border border-rose-200 text-rose-700{% endif %} text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <i class="bi bi-exclamation-triangle-fill {% if not account.is_active %}text-amber-600{% else %}text-rose-600{% endif %} text-sm shrink-0"></i>
+            <div>
+              <strong>Notice:</strong> {{ account.last_sync_error }}
+            </div>
+          </div>
+          {% if not account.is_active or 'decrypt' in account.last_sync_error|lower or 'reconnect' in account.last_sync_error|lower %}
+            {% if client_configured %}
+              <a href="{% url 'email_integration:connect' %}"
+                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs transition no-underline shrink-0">
+                <i class="bi bi-arrow-repeat"></i>
+                <span>Reconnect Now</span>
+              </a>
+            {% endif %}
+          {% endif %}
         </div>
       {% endif %}
     {% endif %}

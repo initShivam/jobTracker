@@ -32,12 +32,13 @@ def get_encryption_key() -> bytes:
     if configured_key:
         if isinstance(configured_key, str):
             configured_key = configured_key.encode("utf-8")
-        # Ensure it's valid 32-byte base64
+        # Ensure it's valid 32-byte base64 Fernet key or derive from it
         try:
             Fernet(configured_key)
             return configured_key
         except Exception:
-            pass
+            derived_32 = hashlib.sha256(configured_key + b"::email_token_salt").digest()
+            return base64.urlsafe_b64encode(derived_32)
 
     # Derive deterministically using SHA-256 HKDF/PBKDF or hash from SECRET_KEY
     secret = (getattr(settings, "SECRET_KEY", "fallback-secret") + "::email_token_salt").encode("utf-8")
@@ -87,7 +88,21 @@ class TokenManager:
             return cached_token
 
         # Refresh using the stored encrypted refresh token
-        refresh_token = decrypt_token(email_account.encrypted_refresh_token)
+        try:
+            refresh_token = decrypt_token(email_account.encrypted_refresh_token)
+        except TokenError as exc:
+            logger.warning(
+                "Could not decrypt stored OAuth refresh token for account %s (%s). Deactivating connection: %s",
+                email_account.pk,
+                email_account.email_address,
+                exc,
+            )
+            email_account.is_active = False
+            email_account.last_sync_status = "failed"
+            email_account.last_sync_error = "OAuth credentials could not be decrypted. Please reconnect your Gmail account."
+            email_account.save(update_fields=["is_active", "last_sync_status", "last_sync_error"])
+            raise TokenRevokedError(email_account.last_sync_error) from exc
+
         if not refresh_token:
             email_account.is_active = False
             email_account.last_sync_error = "No refresh token available. Please reconnect Gmail."
@@ -153,7 +168,7 @@ class TokenManager:
             refresh_token = decrypt_token(email_account.encrypted_refresh_token)
             if refresh_token:
                 requests.post(GOOGLE_REVOKE_URL, params={"token": refresh_token}, timeout=10)
-        except Exception as exc:
+        except (TokenError, Exception) as exc:
             logger.warning("Revoke call to Google encountered error for account %s: %s", email_account.pk, exc)
 
         email_account.is_active = False

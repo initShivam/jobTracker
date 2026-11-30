@@ -199,7 +199,11 @@ def run_resume_analysis(
     """Run the complete analysis without exposing raw resume text to callers."""
 
     resume_text = extract_resume_text(resume_file)
-    client = client or get_groq_client()
+    if client is None:
+        try:
+            client = get_groq_client()
+        except Exception:
+            client = None
     job = parse_job_description(job_description, client=client)
     resume = parse_resume(resume_text, client=client)
     match = calculate_match(job, resume)

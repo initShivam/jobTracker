@@ -6,7 +6,8 @@
 <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6 text-slate-800">
   <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
     <div>
-      <a href="{% url 'resume_analysis' %}" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 no-underline mb-3">← Back to Resume Analysis</a>
+      {% url 'resume_analysis' as resume_analysis_url %}
+      {% include "includes/back_button.html" with url=resume_analysis_url label="Back to Resume Analysis" extra_class="mb-3" %}
       <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900">Job-Specific Analysis</h1>
       <p class="mt-2 text-sm text-slate-500">Created {{ analysis.created_at|date:"d M Y, h:i A" }} · Job Match Score based on the supplied job description. Not a hiring prediction.{% if analysis.source_job %} Job: {{ analysis.source_job.title }} at {{ analysis.source_job.company_name }}.{% endif %}</p>
     </div>

@@ -4,6 +4,9 @@ from .views import (
     RegisterView,
     UserLoginView,
     UserLogoutView,
+    EmailVerificationSentView,
+    VerifyEmailView,
+    ResendVerificationEmailView,
     ProfileView,
     ProfileResumeDownloadView,
     ProfileResumeImportView,
@@ -20,6 +23,9 @@ from django.contrib.auth.views import (
 
 urlpatterns = [
     path("register/", RegisterView.as_view(), name="register"),
+    path("verify-email/sent/", EmailVerificationSentView.as_view(), name="email_verification_sent"),
+    path("verify-email/resend/", ResendVerificationEmailView.as_view(), name="resend_verification_email"),
+    path("verify-email/<uidb64>/<token>/", VerifyEmailView.as_view(), name="verify_email"),
     path("login/", UserLoginView.as_view(), name="login"),
     path("logout/", UserLogoutView.as_view(), name="logout"),
     path("profile/", ProfileView.as_view(), name="profile"),

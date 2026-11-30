@@ -186,12 +186,19 @@
           </div>
         </form>
 
-        <!-- Register Footer Link -->
+        <!-- Register & Verification Footer Links -->
         <p class="mt-6 text-center text-xs text-slate-500 mb-0">
           <span>Don't have an account?</span>
           <a class="text-blue-600 font-bold hover:text-blue-700 hover:underline transition ml-1 no-underline"
              href="{% url 'register' %}">
             Register
+          </a>
+        </p>
+        <p class="mt-2 text-center text-[11px] text-slate-400 mb-0">
+          <span>Need to activate your account?</span>
+          <a class="text-orange-600 font-semibold hover:text-orange-700 hover:underline transition ml-1 no-underline"
+             href="{% url 'resend_verification_email' %}">
+            Resend verification email
           </a>
         </p>
 

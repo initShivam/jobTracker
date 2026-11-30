@@ -191,12 +191,12 @@ class GmailDisconnectView(LoginRequiredMixin, View):
     """Disconnects and revokes stored Gmail OAuth tokens."""
 
     def post(self, request, *args, **kwargs):
-        account = EmailAccount.objects.filter(user=request.user, provider="gmail", is_active=True).first()
+        account = EmailAccount.objects.filter(user=request.user, provider="gmail").first()
         if account:
             TokenManager.revoke_account(account)
             messages.success(request, f"Disconnected Gmail account ({account.email_address}).")
         else:
-            messages.info(request, "No active Gmail account was connected.")
+            messages.info(request, "No Gmail account was connected.")
         return redirect("email_integration:dashboard")
 
 
@@ -227,7 +227,11 @@ class EmailSyncNowView(LoginRequiredMixin, View):
         elif result.get("status") == "partial":
             messages.warning(request, f"Sync partial: {result.get('error', 'Rate limited')}")
         else:
-            messages.error(request, f"Sync failed: {result.get('error', 'Please check connection settings.')}")
+            err_msg = result.get('error', 'Please check connection settings.')
+            if "decrypt" in err_msg.lower() or "reconnect" in err_msg.lower() or "revoked" in err_msg.lower():
+                messages.error(request, f"Sync failed: {err_msg} Please reconnect your Gmail account.")
+            else:
+                messages.error(request, f"Sync failed: {err_msg}")
 
         return redirect("email_integration:dashboard")
 

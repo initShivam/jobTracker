@@ -1340,11 +1340,118 @@ html.dark #app-sidebar .border-b {
   border-color: var(--sidebar-border) !important;
 }
 
-/* Keep the authenticated shell and public navbar visually layered. */
-html.dark header {
+/* Keep the authenticated shell and public navbar visually layered.
+   Strictly scope to top navigation headers, never in-page content headers. */
+html.dark header.sticky,
+html.dark header[class*="sticky"],
+html.dark header.site-header,
+html.dark header.app-header {
   background-color: var(--theme-panel) !important;
   border-color: var(--theme-border) !important;
   color: var(--theme-primary) !important;
+}
+
+/* Global removal of unwanted rectangular backgrounds behind text, headings,
+   and page headers. Text appears naturally on the existing dark page background. */
+header:not(.sticky):not([class*="sticky"]):not(.site-header):not(.app-header),
+.jm-page-header,
+.jm-heading,
+.rb-heading,
+.rb-list-heading,
+.rb-editor-title,
+.page-title-area,
+.page-header,
+.section-header,
+.heading-wrapper {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html.dark header:not(.sticky):not([class*="sticky"]):not(.site-header):not(.app-header),
+html.dark .jm-page-header,
+html.dark .jm-heading,
+html.dark .rb-heading,
+html.dark .rb-list-heading,
+html.dark .rb-editor-title,
+html.dark .page-title-area,
+html.dark .page-header,
+html.dark .section-header,
+html.dark .heading-wrapper {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ==========================================================================
+   Global Back Navigation Button (.app-back-button)
+   Consistent dark-theme button with subtle border, orange accent icon,
+   smooth hover elevation, and leftward arrow translation.
+   ========================================================================== */
+.app-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.625rem; /* 10px */
+  border: 1px solid var(--theme-border, #3a3a3a);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--theme-primary, #f5f5f5) !important;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: none !important;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.app-back-button .app-back-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--theme-accent, #ff8a00) !important;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.app-back-button:hover {
+  background-color: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 138, 0, 0.5) !important;
+  color: #ffffff !important;
+  text-decoration: none !important;
+}
+
+.app-back-button:hover .app-back-icon {
+  transform: translateX(-3px);
+  color: var(--theme-accent-hover, #ffc928) !important;
+}
+
+.app-back-button:focus-visible {
+  outline: none;
+  border-color: var(--theme-accent, #ff8a00) !important;
+  box-shadow: 0 0 0 2px rgba(255, 138, 0, 0.3) !important;
+}
+
+/* Light mode support */
+html:not(.dark) .app-back-button {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  color: #334155 !important;
+}
+
+html:not(.dark) .app-back-button:hover {
+  background-color: #fff7ed;
+  border-color: #fdba74 !important;
+  color: #c2410c !important;
+}
+
+html:not(.dark) .app-back-button .app-back-icon {
+  color: #ea580c !important;
 }
 
 html.dark .theme-toggle {

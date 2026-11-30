@@ -2,7 +2,7 @@
 {% load static %}
 {% block content %}
 <div class="resume-builder-shell">
-  <header class="rb-heading"><div><span class="rb-eyebrow">NEXARIS CAREER STUDIO</span><h1>Resume Builder</h1><p>Create a clear, polished resume one step at a time.</p></div><a class="rb-button rb-button-light" href="{% url 'resume_analysis' %}">Check ATS score <span aria-hidden="true">↗</span></a></header>
+  <header class="rb-heading bg-transparent border-0 shadow-none"><div><span class="rb-eyebrow">NEXARIS CAREER STUDIO</span><h1>Resume Builder</h1><p>Create a clear, polished resume one step at a time.</p></div><a class="rb-button rb-button-light" href="{% url 'resume_analysis' %}">Check ATS score <span aria-hidden="true">↗</span></a></header>
 
   <section class="rb-dashboard" aria-label="Resume actions">
     <a href="{% url 'resume_builder_new' %}" class="rb-action-card"><span class="rb-action-icon">＋</span><span><b>Create new resume</b><small>Start with a guided workflow</small></span><span class="rb-chevron">→</span></a>
@@ -10,11 +10,11 @@
     <a href="{% url 'resume_analysis' %}" class="rb-action-card"><span class="rb-action-icon">◎</span><span><b>Analyze or enhance</b><small>Review a resume against a job</small></span><span class="rb-chevron">→</span></a>
   </section>
 
-  <div class="rb-list-heading"><div><h2>My resumes</h2><p>Your drafts and final versions</p></div></div>
+  <div class="rb-list-heading bg-transparent border-0 shadow-none"><div><h2>My resumes</h2><p>Your drafts and final versions</p></div></div>
   {% if resumes %}<section class="rb-resume-grid">{% for resume in resumes %}<article class="rb-resume-card"><a class="rb-card-preview rb-template-{{ resume.template }}" href="{% url 'resume_builder_preview' resume.pk %}" aria-label="Preview {{ resume.title }}"><span class="rb-paper-mini"><i></i><i></i><i></i><i></i><i></i></span></a><div class="rb-card-body"><div class="rb-card-top"><span class="rb-status">{{ resume.get_status_display }}</span><span class="rb-updated">{{ resume.updated_at|date:"M j, Y" }}</span></div><h3>{{ resume.title }}</h3><p>{{ resume.target_role|default:"Add a target role" }} <span>·</span> {{ resume.get_template_display }}</p><div class="rb-card-actions"><a href="{% url 'resume_builder_edit' resume.pk %}">Edit</a><a href="{% url 'resume_builder_preview' resume.pk %}">Preview</a><form method="post" action="{% url 'resume_builder_duplicate' resume.pk %}">{% csrf_token %}<button>Duplicate</button></form><a class="rb-delete" href="{% url 'resume_builder_delete' resume.pk %}">Delete</a></div></div></article>{% endfor %}</section>{% else %}<div class="rb-empty"><div class="rb-empty-icon">▤</div><h2>Your next opportunity starts here</h2><p>Build a resume that brings your experience, skills, and projects together.</p><a class="rb-button" href="{% url 'resume_builder_new' %}">Create your first resume</a></div>{% endif %}
 
   {% if show_editor %}<section class="rb-editor" id="resume-editor" aria-label="Resume editor">
-    <div class="rb-editor-title"><div><span class="rb-eyebrow">{% if editing %}CONTINUE YOUR DRAFT{% else %}GUIDED BUILDER{% endif %}</span><h2>{% if editing %}Edit your resume{% else %}Create a resume{% endif %}</h2><p>Progress saves as a draft whenever you choose Save draft.</p></div>{% if editing %}<a href="{% url 'resume_builder_preview' editing.pk %}" class="rb-button rb-button-light">Open preview</a>{% endif %}</div>
+    <div class="rb-editor-title bg-transparent border-0 shadow-none"><div><span class="rb-eyebrow">{% if editing %}CONTINUE YOUR DRAFT{% else %}GUIDED BUILDER{% endif %}</span><h2>{% if editing %}Edit your resume{% else %}Create a resume{% endif %}</h2><p>Progress saves as a draft whenever you choose Save draft.</p></div>{% if editing %}<a href="{% url 'resume_builder_preview' editing.pk %}" class="rb-button rb-button-light">Open preview</a>{% endif %}</div>
     <div class="rb-progress"><div class="rb-progress-track"><span id="rb-progress-fill"></span></div><div class="rb-progress-meta"><b id="rb-step-title">Choose template</b><span><b id="rb-step-number">1</b> of 8</span></div></div>
     <div class="rb-workspace">
       <form id="resume-wizard" method="post" data-ai-url="{% if editing %}{% url 'resume_builder_ai_suggest' editing.pk %}{% endif %}" action="{% if editing %}{% url 'resume_builder_edit' editing.pk %}{% else %}{% url 'resume_builder_new' %}{% endif %}" class="rb-form-panel" novalidate>

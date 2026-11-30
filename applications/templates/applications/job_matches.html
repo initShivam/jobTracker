@@ -9,8 +9,8 @@
 
 {% block content %}
 <div class="job-matches-page">
-  <header class="jm-page-header">
-    <div class="jm-heading">
+  <header class="jm-page-header bg-transparent border-0 shadow-none">
+    <div class="jm-heading bg-transparent border-0 shadow-none">
       <p class="jm-eyebrow"><span class="jm-eyebrow-dot"></span>Evidence-based discovery</p>
       <h1>Job matches</h1>
       <p class="jm-lede">A focused shortlist ranked against your saved resume and search preferences. Scores show relevance evidence, not eligibility, employer legitimacy, or a hiring guarantee.</p>
@@ -244,9 +244,16 @@
 
       {% if page_obj.paginator.num_pages > 1 %}
         <nav class="jm-pagination" aria-label="Job match pages">
-          {% if page_obj.has_previous %}<a href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page_obj.previous_page_number }}">← Previous</a>{% else %}<span></span>{% endif %}
+          {% if page_obj.has_previous %}
+            <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page_obj.previous_page_number }}" class="app-back-button">
+              <svg class="app-back-icon w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
+              <span>Previous</span>
+            </a>
+          {% else %}
+            <span></span>
+          {% endif %}
           <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-          {% if page_obj.has_next %}<a href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>{% else %}<span></span>{% endif %}
+          {% if page_obj.has_next %}<a href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page_obj.next_page_number }}" class="jm-button jm-button-ghost">Next →</a>{% else %}<span></span>{% endif %}
         </nav>
       {% endif %}
     </main>
