@@ -6,6 +6,7 @@ from django.core import mail
 from accounts.models import Profile
 from accounts.forms import RegisterForm
 from accounts.emails import send_verification_email
+from accounts.checks import email_delivery_configuration_check
 
 
 class UserProfileSignalTest(TestCase):
@@ -27,6 +28,28 @@ class UserProfileSignalTest(TestCase):
         user.first_name = "Updated"
         user.save()
         self.assertEqual(user.profile.user.first_name, "Updated")
+
+
+class EmailConfigurationCheckTests(TestCase):
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST_USER="",
+        EMAIL_HOST_PASSWORD="",
+        DEFAULT_FROM_EMAIL="webmaster@localhost",
+    )
+    def test_warns_when_smtp_credentials_are_missing(self):
+        warnings = email_delivery_configuration_check(None)
+        self.assertIn("accounts.W001", {warning.id for warning in warnings})
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST_USER="sender@example.com",
+        EMAIL_HOST_PASSWORD="test-password",
+        DEFAULT_FROM_EMAIL="different@example.com",
+    )
+    def test_warns_when_sender_does_not_match_smtp_account(self):
+        warnings = email_delivery_configuration_check(None)
+        self.assertIn("accounts.W002", {warning.id for warning in warnings})
 
 
 class UserAuthenticationSecurityTest(TestCase):

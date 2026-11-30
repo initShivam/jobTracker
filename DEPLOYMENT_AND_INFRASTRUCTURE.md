@@ -123,6 +123,15 @@ Every sensitive credential, API key, and environment-specific URL is externalize
 | `GOOGLE_CLIENT_SECRET` | **Yes**| `GOCSPX-abc123...` | Google Cloud OAuth 2.0 Client Secret |
 | `GOOGLE_OAUTH_REDIRECT_URI` | **Yes** | `https://jobtracker-xxeh.onrender.com/integrations/gmail/callback/` | Exact registered Google OAuth redirect callback |
 | `EMAIL_TOKEN_ENCRYPTION_KEY` | **Yes** | `y_7F1kG9xV...` (32 url-safe base64 bytes) | Fernet symmetric key for encrypting refresh tokens |
+| `EMAIL_BACKEND` | **Yes** | `django.core.mail.backends.smtp.EmailBackend` | Sends registration and verification emails through SMTP |
+| `EMAIL_HOST` | **Yes** | `smtp.gmail.com` | SMTP server hostname |
+| `EMAIL_PORT` | **Yes** | `587` | SMTP server port |
+| `EMAIL_USE_TLS` | **Yes** | `True` | Enables STARTTLS for port 587 |
+| `EMAIL_HOST_USER` | **Yes** | `your-account@gmail.com` | Authenticated SMTP sender account |
+| `EMAIL_HOST_PASSWORD` | **Yes** | Gmail app password | SMTP credential; use a provider-issued app password, not the normal account password |
+| `DEFAULT_FROM_EMAIL` | **Yes** | Same as `EMAIL_HOST_USER` | Sender address accepted by the SMTP account |
+| `EMAIL_TIMEOUT` | No | `10` | SMTP connection timeout in seconds |
+| `PUBLIC_BASE_URL` | **Yes** | `https://jobtracker-xxeh.onrender.com` | Public HTTPS origin used in verification links |
 | `ADZUNA_APP_ID` | No | `a1b2c3d4` | Credentials for public Adzuna job search API |
 | `ADZUNA_APP_KEY` | No | `9876543210abcdef` | Secret for Adzuna job search API |
 | `JOOBLE_API_KEY` | No | `abc-123-def` | Credentials for Jooble XML/JSON job search API |
