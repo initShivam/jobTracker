@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 class RegisterView(CreateView):
     form_class = RegisterForm
     template_name = "accounts/register.html"
-    success_url = reverse_lazy("email_verification_sent")
+    success_url = reverse_lazy("login")
 
     def dispatch(self, request, *args, **kwargs):
         # Already-authenticated users must not be able to register a second account.
@@ -35,27 +35,10 @@ class RegisterView(CreateView):
 
     def form_valid(self, form):
         user = form.save(commit=False)
-        user.is_active = False  # Require email verification before account activation
+        user.is_active = True
         user.save()
-
-        # Send verification email with secure activation link
-        sent = send_verification_email(self.request, user)
-
-        # Preserve email in session for the confirmation screen
-        self.request.session["verification_email"] = user.email
-
-        if sent:
-            messages.success(
-                self.request,
-                "Account created! We've sent a verification email to complete your registration."
-            )
-        else:
-            messages.warning(
-                self.request,
-                "Account created, but we could not deliver the verification email immediately. Please use resend verification."
-            )
-
-        return redirect("email_verification_sent")
+        messages.success(self.request, "Account created. You can now sign in.")
+        return redirect(self.success_url)
 
     def form_invalid(self, form):
         messages.error(
@@ -99,7 +82,9 @@ class VerifyEmailView(View):
             )
             return redirect("dashboard")
 
-        if user is not None and user.is_active:
+        if user is not None and user.is_active and getattr(
+            getattr(user, "profile", None), "email_verified", False
+        ):
             messages.info(
                 request,
                 "Your email is already verified. Please sign in to your account."
@@ -126,13 +111,15 @@ class ResendVerificationEmailView(View):
 
         user = User.objects.filter(email__iexact=email).first()
         if user:
-            if not user.is_active:
+            if not user.is_active or not getattr(
+                getattr(user, "profile", None), "email_verified", False
+            ):
                 sent = send_verification_email(request, user)
                 request.session["verification_email"] = user.email
                 if sent:
                     messages.success(
                         request,
-                        f"A fresh verification link has been sent to {user.email}."
+                        f"A verification link has been sent to {user.email}. You can sign in without verifying your email."
                     )
                 else:
                     messages.warning(

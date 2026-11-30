@@ -133,6 +133,8 @@ Every sensitive credential, API key, and environment-specific URL is externalize
 | `EMAIL_TIMEOUT` | No | `10` | SMTP connection timeout in seconds |
 | `PUBLIC_BASE_URL` | **Yes** | `https://jobtracker-xxeh.onrender.com` | Public HTTPS origin used in verification links |
 | `ADZUNA_APP_ID` | No | `a1b2c3d4` | Credentials for public Adzuna job search API |
+
+**Render Free plan limitation:** Free web services cannot make outbound SMTP connections on ports 25, 465, or 587. Gmail SMTP on port 587 will time out on that plan even when local authentication succeeds and all secrets are correct. Use a paid Render instance to retain SMTP, or configure an email provider's HTTPS API (port 443) for a Free instance. See [Render's SMTP policy](https://render.com/articles/can-i-send-email-over-smtp-from-render).
 | `ADZUNA_APP_KEY` | No | `9876543210abcdef` | Secret for Adzuna job search API |
 | `JOOBLE_API_KEY` | No | `abc-123-def` | Credentials for Jooble XML/JSON job search API |
 

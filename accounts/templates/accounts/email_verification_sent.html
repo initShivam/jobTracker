@@ -33,11 +33,9 @@
     <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-2">Check your email</h1>
     
     <p class="text-sm text-slate-600 mb-6 leading-relaxed">
-      We've sent a verification link to
+      If an account exists with that address, a verification link will be sent.
       {% if email %}
         <strong class="text-slate-900 font-semibold block text-base mt-1">{{ email }}</strong>
-      {% else %}
-        <span class="text-slate-900 font-semibold">your registered email address</span>.
       {% endif %}
     </p>
 
@@ -49,11 +47,11 @@
       </div>
       <div class="flex items-start gap-2.5">
         <span class="flex-shrink-0 w-5 h-5 rounded-full bg-orange-100 text-orange-600 font-bold flex items-center justify-center text-xs">2</span>
-        <span>Click the <strong>Verify Email Address</strong> button in the email to activate your account.</span>
+        <span>Click the <strong>Verify Email Address</strong> button to mark the email address as verified.</span>
       </div>
       <div class="flex items-start gap-2.5">
         <span class="flex-shrink-0 w-5 h-5 rounded-full bg-orange-100 text-orange-600 font-bold flex items-center justify-center text-xs">3</span>
-        <span>You will be automatically logged into your workspace!</span>
+        <span>Email verification is optional. You can sign in without it.</span>
       </div>
     </div>
 

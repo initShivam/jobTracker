@@ -1,15 +1,62 @@
 import logging
+import smtplib
+import socket
+from email.utils import parseaddr
 from urllib.parse import urljoin, urlsplit
 from django.conf import settings
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from .tokens import email_verification_token_generator
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_smtp_detail(exc):
+    """Return useful SMTP diagnostics without leaking configured credentials."""
+    detail = getattr(exc, "smtp_error", None) or str(exc)
+    if isinstance(detail, bytes):
+        detail = detail.decode("utf-8", errors="replace")
+    detail = str(detail)
+    for secret in (getattr(settings, "EMAIL_HOST_PASSWORD", ""), getattr(settings, "EMAIL_HOST_USER", "")):
+        if secret:
+            detail = detail.replace(secret, "[redacted]")
+    return " ".join(detail.split())[:400]
+
+
+def _log_email_failure(user, exc):
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        stage = "smtp_authentication"
+    elif isinstance(exc, smtplib.SMTPRecipientsRefused):
+        stage = "recipient_rejected"
+    elif isinstance(exc, smtplib.SMTPSenderRefused):
+        stage = "sender_rejected"
+    elif isinstance(exc, smtplib.SMTPConnectError):
+        stage = "smtp_connect"
+    elif isinstance(exc, smtplib.SMTPServerDisconnected):
+        stage = "smtp_disconnected"
+    elif isinstance(exc, smtplib.SMTPDataError):
+        stage = "message_rejected"
+    elif isinstance(exc, (TimeoutError, socket.timeout)):
+        stage = "smtp_timeout"
+    elif isinstance(exc, OSError):
+        stage = "smtp_network"
+    else:
+        stage = "email_delivery"
+
+    logger.error(
+        "Verification email failed: user_id=%s stage=%s exception=%s smtp_code=%s detail=%s",
+        user.pk,
+        stage,
+        type(exc).__name__,
+        getattr(exc, "smtp_code", ""),
+        _safe_smtp_detail(exc),
+    )
 
 
 def send_verification_email(request, user):
@@ -49,6 +96,20 @@ def send_verification_email(request, user):
     from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "webmaster@localhost")
 
     try:
+        validate_email(user.email)
+    except ValidationError:
+        logger.error("Verification email rejected before SMTP: user_id=%s reason=invalid_recipient", user.pk)
+        return False
+    try:
+        sender_address = parseaddr(from_email)[1]
+        if not sender_address:
+            raise ValidationError("Sender address is missing.")
+        validate_email(sender_address)
+    except ValidationError:
+        logger.error("Verification email rejected before SMTP: user_id=%s reason=invalid_sender", user.pk)
+        return False
+
+    try:
         sent_count = send_mail(
             subject=subject,
             message=text_message,
@@ -62,5 +123,5 @@ def send_verification_email(request, user):
             return False
         return True
     except Exception as exc:
-        logger.exception("Failed to send verification email for user id %s: %s", user.pk, exc)
+        _log_email_failure(user, exc)
         return False

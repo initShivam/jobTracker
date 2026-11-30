@@ -7,6 +7,7 @@ from accounts.models import Profile
 from accounts.forms import RegisterForm
 from accounts.emails import send_verification_email
 from accounts.checks import email_delivery_configuration_check
+from accounts.tokens import email_verification_token_generator
 
 
 class UserProfileSignalTest(TestCase):
@@ -172,7 +173,7 @@ class EmailVerificationFlowTest(TestCase):
     def setUp(self):
         self.client = Client()
 
-    def test_registration_creates_inactive_user_and_sends_verification_email(self):
+    def test_registration_activates_user_without_requiring_verification(self):
         response = self.client.post(
             reverse("register"),
             {
@@ -184,15 +185,19 @@ class EmailVerificationFlowTest(TestCase):
                 "password2": "SecurePass123!@",
             },
         )
-        self.assertRedirects(response, reverse("email_verification_sent"))
+        self.assertRedirects(response, reverse("login"))
 
         user = User.objects.get(username="alicesmith")
-        self.assertFalse(user.is_active)
+        self.assertTrue(user.is_active)
         self.assertFalse(user.profile.email_verified)
+        self.assertEqual(len(mail.outbox), 0)
 
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
-        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
+        login_response = self.client.post(
+            reverse("login"),
+            {"username": "alicesmith", "password": "SecurePass123!@"},
+            follow=True,
+        )
+        self.assertTrue(login_response.wsgi_request.user.is_authenticated)
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -231,23 +236,21 @@ class EmailVerificationFlowTest(TestCase):
         self.assertFalse(response.wsgi_request.user.is_authenticated)
 
     def test_valid_verification_link_activates_user_and_logs_in(self):
-        self.client.post(
-            reverse("register"),
-            {
-                "first_name": "Bob",
-                "last_name": "Jones",
-                "username": "bobjones",
-                "email": "bob@example.com",
-                "password1": "SecurePass123!@",
-                "password2": "SecurePass123!@",
-            },
+        user = User.objects.create_user(
+            username="bobjones",
+            email="bob@example.com",
+            password="SecurePass123!@",
+            is_active=False,
         )
-        user = User.objects.get(username="bobjones")
-        self.assertFalse(user.is_active)
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
 
-        verification_url = next(
-            line.strip() for line in mail.outbox[0].body.splitlines()
-            if "/accounts/verify-email/" in line
+        verification_url = reverse(
+            "verify_email",
+            kwargs={
+                "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
+                "token": email_verification_token_generator.make_token(user),
+            },
         )
         response = self.client.get(verification_url, follow=True)
         self.assertEqual(response.status_code, 200)
@@ -257,6 +260,23 @@ class EmailVerificationFlowTest(TestCase):
         self.assertTrue(user.is_active)
         self.assertTrue(user.profile.email_verified)
         self.assertEqual(response.wsgi_request.user, user)
+
+    def test_active_unverified_user_can_resend_verification_email(self):
+        user = User.objects.create_user(
+            username="active_unverified",
+            email="active-unverified@example.com",
+            password="SecurePass123!@",
+            is_active=True,
+        )
+
+        response = self.client.post(
+            reverse("resend_verification_email"),
+            {"email": user.email},
+        )
+
+        self.assertRedirects(response, reverse("email_verification_sent"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(user.is_active)
 
     def test_invalid_or_tampered_token_rejected(self):
         User.objects.create_user(
@@ -290,12 +310,14 @@ class EmailVerificationFlowTest(TestCase):
         self.assertEqual(mail.outbox[0].to, ["dan@example.com"])
 
     def test_resend_verification_email_already_active_user(self):
-        User.objects.create_user(
+        user = User.objects.create_user(
             username="active_eve",
             email="eve@example.com",
             password="SecurePass123!@",
             is_active=True,
         )
+        user.profile.email_verified = True
+        user.profile.save(update_fields=["email_verified", "updated_at"])
         mail.outbox.clear()
 
         response = self.client.post(
