@@ -14,7 +14,8 @@
   --theme-accent-hover: #E87500;
   --theme-accent-soft: #FFF4E5;
   --theme-accent-border: #FFC928;
-  --theme-accent-foreground: #171717;
+  --theme-accent-foreground: #FFFFFF;
+  --theme-input-bg: #FFFFFF;
   --theme-success: #047857;
   --theme-easy: #059669;
   --theme-medium: #b45309;
@@ -54,7 +55,8 @@ html.dark {
   --theme-accent-hover: #FFC928;
   --theme-accent-soft: #3A2B12;
   --theme-accent-border: #6D4B15;
-  --theme-accent-foreground: #171717;
+  --theme-accent-foreground: #FFFFFF;
+  --theme-input-bg: #2B2B2B;
   --theme-elevated: #2B2B2B;
   --theme-info-soft: #1F3041;
   --theme-success-soft: #15352F;
@@ -397,7 +399,7 @@ html.dark :is(
   .jm-button-primary,
   .jm-button-dark
 ) {
-  color: var(--theme-background) !important;
+  color: #ffffff !important;
 }
 
 html.dark :is(
@@ -405,7 +407,7 @@ html.dark :is(
   .jm-button-primary *,
   .jm-button-dark *
 ) {
-  color: var(--theme-background) !important;
+  color: #ffffff !important;
 }
 
 /* Hover and selected states. */
@@ -525,13 +527,15 @@ html :is(.bg-primary, .btn-primary) {
 }
 
 html.dark :is(.bg-primary, .btn-primary) {
-  color: var(--theme-background) !important;
+  background-color: var(--theme-accent) !important;
+  border-color: var(--theme-accent) !important;
+  color: #ffffff !important;
 }
 
 html :is(.bg-danger, .btn-danger) {
   background-color: var(--theme-hard) !important;
   border-color: var(--theme-hard) !important;
-  color: var(--theme-primary) !important;
+  color: #ffffff !important;
 }
 
 html :is(.bg-success, .btn-success) {
@@ -541,7 +545,9 @@ html :is(.bg-success, .btn-success) {
 }
 
 html.dark :is(.bg-success, .btn-success) {
-  color: var(--theme-background) !important;
+  background-color: var(--theme-success) !important;
+  border-color: var(--theme-success) !important;
+  color: #ffffff !important;
 }
 
 html :is(.bg-warning, .btn-warning) {
@@ -610,7 +616,7 @@ html .job-matches-page .jm-preferences-card {
 
 html .job-matches-page :is(.jm-button-primary, .jm-button-dark) {
   background: var(--theme-accent) !important;
-  color: var(--theme-background) !important;
+  color: #ffffff !important;
   box-shadow: none !important;
 }
 
@@ -1031,12 +1037,12 @@ html #app-sidebar .sidebar-quick-add {
   background: var(--sidebar-accent) !important;
   background-image: none !important;
   border-color: var(--sidebar-accent) !important;
-  color: var(--sidebar-background) !important;
+  color: #ffffff !important;
 }
 
 html #app-sidebar .sidebar-quick-add svg,
 html #app-sidebar .sidebar-quick-add * {
-  color: var(--sidebar-background) !important;
+  color: #ffffff !important;
   stroke: currentColor;
 }
 
@@ -1054,7 +1060,7 @@ html #app-sidebar .sidebar-nav-item.bg-gradient-to-r:hover * {
 html #app-sidebar .sidebar-quick-add:hover {
   background: var(--sidebar-accent-hover) !important;
   border-color: var(--sidebar-accent-hover) !important;
-  color: var(--sidebar-background) !important;
+  color: #ffffff !important;
 }
 
 html #app-sidebar .sidebar-quick-add:hover svg,
@@ -1230,7 +1236,7 @@ html.dark :is(.hover\:bg-rose-50:hover, .hover\:bg-rose-100:hover) {
 
 /* Native controls, including select menus and browser autofill. */
 html.dark :is(input, textarea, select, select option, select optgroup) {
-  background-color: var(--theme-panel) !important;
+  background-color: var(--theme-input-bg) !important;
   color: var(--theme-primary) !important;
   border-color: var(--theme-border) !important;
   color-scheme: dark;
@@ -1247,7 +1253,7 @@ html.dark input:-webkit-autofill:focus,
 html.dark textarea:-webkit-autofill,
 html.dark select:-webkit-autofill {
   -webkit-text-fill-color: var(--theme-primary) !important;
-  -webkit-box-shadow: 0 0 0 1000px var(--theme-panel) inset !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--theme-input-bg) inset !important;
   caret-color: var(--theme-accent) !important;
 }
 
@@ -1312,21 +1318,21 @@ html.dark #app-sidebar .sidebar-quick-add {
   background: var(--sidebar-accent) !important;
   background-image: none !important;
   border-color: var(--sidebar-accent) !important;
-  color: var(--sidebar-background) !important;
+  color: #ffffff !important;
 }
 
 html.dark #app-sidebar .sidebar-quick-add:hover,
 html.dark #app-sidebar .sidebar-quick-add:focus-visible {
   background: var(--sidebar-accent-hover) !important;
   border-color: var(--sidebar-accent-hover) !important;
-  color: var(--sidebar-background) !important;
+  color: #ffffff !important;
 }
 
 html.dark #app-sidebar .sidebar-quick-add svg,
 html.dark #app-sidebar .sidebar-quick-add span,
 html.dark #app-sidebar .sidebar-quick-add:hover svg,
 html.dark #app-sidebar .sidebar-quick-add:hover span {
-  color: var(--sidebar-background) !important;
+  color: #ffffff !important;
 }
 
 html.dark #app-sidebar .border-t,
@@ -1374,8 +1380,12 @@ html .nexaris-logo {
   display: block;
   max-width: 100%;
   object-fit: contain;
-  background: #FFFFFF;
+  background: transparent !important;
   border-radius: .5rem;
+}
+
+html.dark .nexaris-logo {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 html .nexaris-brand-link:focus-visible,
@@ -1413,13 +1423,13 @@ html .nexaris-action-on-dark {
 html .nexaris-action {
   background: #FF8A00 !important;
   border-color: #FF8A00 !important;
-  color: #171717 !important;
+  color: #FFFFFF !important;
 }
 
 html .nexaris-action:hover {
-  background: #FFC928 !important;
-  border-color: #FFC928 !important;
-  color: #171717 !important;
+  background: #E87500 !important;
+  border-color: #E87500 !important;
+  color: #FFFFFF !important;
 }
 
 html .nexaris-action-secondary {
@@ -1597,3 +1607,61 @@ html .nexaris-auth-orb--yellow { background-color: #FFC928; }
     transition: none;
   }
 }
+
+/* -------------------------------------------------------------------------
+   Dark-mode badges, tables & overflow refinements
+   ------------------------------------------------------------------------- */
+html.dark :is(.text-emerald-500, .text-emerald-600, .text-emerald-700, .text-emerald-800, .text-teal-500, .text-teal-600, .text-teal-700, .text-green-500, .text-green-600, .text-green-700, .text-green-800) {
+  color: #34D399 !important;
+}
+
+html.dark :is(.text-amber-500, .text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-yellow-500, .text-yellow-600, .text-yellow-700, .text-yellow-800) {
+  color: #FBBF24 !important;
+}
+
+html.dark :is(.text-rose-500, .text-rose-600, .text-rose-700, .text-rose-800, .text-rose-900, .text-red-500, .text-red-600, .text-red-700, .text-red-800) {
+  color: #FB7185 !important;
+}
+
+html.dark :is(.text-blue-500, .text-blue-600, .text-blue-700, .text-sky-500, .text-sky-600, .text-sky-700) {
+  color: #60A5FA !important;
+}
+
+html.dark :is(.text-purple-500, .text-purple-600, .text-purple-700, .text-violet-500, .text-violet-600, .text-violet-700) {
+  color: #C084FC !important;
+}
+
+/* Tables in dark mode */
+html.dark table {
+  border-color: var(--theme-border) !important;
+}
+
+html.dark thead th {
+  background-color: var(--theme-panel-secondary) !important;
+  color: var(--theme-primary) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  font-weight: 600;
+}
+
+html.dark tbody tr {
+  border-color: var(--theme-border) !important;
+}
+
+html.dark tbody tr:hover {
+  background-color: var(--theme-hover) !important;
+}
+
+html.dark td {
+  border-color: var(--theme-border) !important;
+  color: var(--theme-primary) !important;
+}
+
+/* Universal text break & overflow safety */
+.card-break-words,
+.timeline-event-description,
+.email-snippet-text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+}
+

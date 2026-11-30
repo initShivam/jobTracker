@@ -45,6 +45,78 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 logger = logging.getLogger(__name__)
 
 
+# Curated Indian tech hubs and city aliases for search resolution
+INDIAN_CITY_ALIASES: dict[str, list[str]] = {
+    "bengaluru": ["bengaluru", "bangalore"],
+    "bangalore": ["bengaluru", "bangalore"],
+    "mumbai": ["mumbai", "bombay"],
+    "bombay": ["mumbai", "bombay"],
+    "delhi": ["delhi", "new delhi", "delhi ncr"],
+    "new delhi": ["delhi", "new delhi", "delhi ncr"],
+    "delhi ncr": ["delhi", "new delhi", "delhi ncr"],
+    "gurugram": ["gurugram", "gurgaon"],
+    "gurgaon": ["gurugram", "gurgaon"],
+    "noida": ["noida", "greater noida"],
+    "greater noida": ["noida", "greater noida"],
+    "hyderabad": ["hyderabad", "secunderabad"],
+    "secunderabad": ["hyderabad", "secunderabad"],
+    "pune": ["pune", "poona"],
+    "poona": ["pune", "poona"],
+    "chennai": ["chennai", "madras"],
+    "madras": ["chennai", "madras"],
+    "kolkata": ["kolkata", "calcutta"],
+    "calcutta": ["kolkata", "calcutta"],
+    "ahmedabad": ["ahmedabad", "amdavad"],
+    "amdavad": ["ahmedabad", "amdavad"],
+    "jaipur": ["jaipur"],
+    "indore": ["indore"],
+    "kochi": ["kochi", "cochin", "ernakulam"],
+    "cochin": ["kochi", "cochin", "ernakulam"],
+    "ernakulam": ["kochi", "cochin", "ernakulam"],
+    "chandigarh": ["chandigarh", "mohali", "panchkula"],
+    "mohali": ["chandigarh", "mohali"],
+    "thiruvananthapuram": ["thiruvananthapuram", "trivandrum"],
+    "trivandrum": ["thiruvananthapuram", "trivandrum"],
+    "coimbatore": ["coimbatore", "kovai"],
+    "kovai": ["coimbatore", "kovai"],
+    "nagpur": ["nagpur"],
+    "bhubaneswar": ["bhubaneswar"],
+    "visakhapatnam": ["visakhapatnam", "vizag"],
+    "vizag": ["visakhapatnam", "vizag"],
+}
+
+POPULAR_INDIAN_CITIES: list[str] = [
+    "Bengaluru",
+    "Mumbai",
+    "Hyderabad",
+    "Pune",
+    "Gurugram",
+    "Noida",
+    "Delhi NCR",
+    "Chennai",
+    "Ahmedabad",
+    "Kolkata",
+    "Jaipur",
+    "Indore",
+    "Kochi",
+    "Chandigarh",
+    "Thiruvananthapuram",
+    "Coimbatore",
+]
+
+
+def _build_city_filter_query(city_filter: str) -> Q:
+    """Build a case-insensitive Q query for city with Indian city alias support."""
+    norm_city = city_filter.lower().strip()
+    aliases = INDIAN_CITY_ALIASES.get(norm_city, [city_filter])
+    city_q = Q()
+    for alias in aliases:
+        city_q |= Q(headquarters__icontains=alias) | Q(
+            facts__fact_type="headquarters", facts__fact_value__icontains=alias
+        )
+    return city_q
+
+
 def _safe_queue_company_research(company_id: int, force: bool = False) -> str:
     """Queue research task asynchronously if broker is up, otherwise record offline status."""
     try:
@@ -66,6 +138,7 @@ class CompanyListView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         query = request.GET.get("q", "").strip()
         country_filter = request.GET.get("country", "").strip()
+        city_filter = request.GET.get("city", "").strip()
         industry_filter = request.GET.get("industry", "").strip()
         status_filter = request.GET.get("status", "").strip()
         source_filter = request.GET.get("source", "").strip()
@@ -78,10 +151,16 @@ class CompanyListView(LoginRequiredMixin, View):
 
         if query:
             companies = companies.filter(
-                Q(name__icontains=query) | Q(domain__icontains=query) | Q(description__icontains=query)
-            )
+                Q(name__icontains=query)
+                | Q(domain__icontains=query)
+                | Q(description__icontains=query)
+                | Q(headquarters__icontains=query)
+                | Q(industry__icontains=query)
+            ).distinct()
         if country_filter:
             companies = companies.filter(country__iexact=country_filter)
+        if city_filter:
+            companies = companies.filter(_build_city_filter_query(city_filter)).distinct()
         if industry_filter:
             companies = companies.filter(industry__icontains=industry_filter)
         if status_filter:
@@ -103,10 +182,28 @@ class CompanyListView(LoginRequiredMixin, View):
                 "is_stale": is_company_stale(c),
             })
 
-        # Distinct countries and industries for filter dropdowns
+        # Distinct countries for filter dropdowns
         all_countries = [
             c for c in Company.objects.values_list("country", flat=True).distinct() if c
         ]
+
+        # Distinct headquarters/cities from existing records
+        db_cities = [
+            hq.strip()
+            for hq in Company.objects.exclude(headquarters="").values_list("headquarters", flat=True).distinct()
+            if hq and hq.strip()
+        ]
+        combined_cities = list(dict.fromkeys(POPULAR_INDIAN_CITIES + sorted(db_cities)))
+
+        # Industries found specifically within the selected city (or across all companies)
+        if city_filter:
+            city_scoped = Company.objects.filter(_build_city_filter_query(city_filter)).distinct()
+            city_industries = [
+                ind for ind in city_scoped.exclude(industry="").values_list("industry", flat=True).distinct() if ind
+            ]
+        else:
+            city_industries = []
+
         all_industries = [
             ind for ind in Company.objects.values_list("industry", flat=True).distinct() if ind
         ]
@@ -119,11 +216,15 @@ class CompanyListView(LoginRequiredMixin, View):
                 "page_obj": page_obj,
                 "query": query,
                 "country_filter": country_filter,
+                "city_filter": city_filter,
                 "industry_filter": industry_filter,
                 "status_filter": status_filter,
                 "source_filter": source_filter,
                 "all_countries": sorted(all_countries)[:30],
+                "all_cities": combined_cities[:40],
+                "popular_indian_cities": POPULAR_INDIAN_CITIES,
                 "all_industries": sorted(all_industries)[:30],
+                "city_industries": sorted(city_industries),
             },
         )
 
@@ -189,14 +290,22 @@ class ApiCompanyListView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         q = request.GET.get("q", "").strip()
         country = request.GET.get("country", "").strip()
+        city = request.GET.get("city", "").strip()
         industry = request.GET.get("industry", "").strip()
         status = request.GET.get("status", "").strip()
 
         qs = Company.objects.all().order_by("name")
         if q:
-            qs = qs.filter(Q(name__icontains=q) | Q(domain__icontains=q))
+            qs = qs.filter(
+                Q(name__icontains=q)
+                | Q(domain__icontains=q)
+                | Q(headquarters__icontains=q)
+                | Q(industry__icontains=q)
+            ).distinct()
         if country:
             qs = qs.filter(country__iexact=country)
+        if city:
+            qs = qs.filter(_build_city_filter_query(city)).distinct()
         if industry:
             qs = qs.filter(industry__icontains=industry)
         if status:

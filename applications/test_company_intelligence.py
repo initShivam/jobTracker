@@ -234,6 +234,58 @@ class CompanyViewsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Globex Corp")
 
+    def test_company_list_city_filter(self):
+        Company.objects.create(
+            name="Zeta Technologies",
+            domain="zetatech.in",
+            country="India",
+            headquarters="Bengaluru, Karnataka",
+            industry="Information Technology",
+        )
+        Company.objects.create(
+            name="Tata Motors",
+            domain="tatamotors.com",
+            country="India",
+            headquarters="Mumbai, Maharashtra",
+            industry="Automotive",
+        )
+
+        # Filter by Bengaluru
+        res_blr = self.client.get(reverse("company_list"), {"city": "Bengaluru"})
+        self.assertEqual(res_blr.status_code, 200)
+        self.assertContains(res_blr, "Zeta Technologies")
+        self.assertNotContains(res_blr, "Tata Motors")
+
+        # Filter by alias "Bangalore" -> should match "Bengaluru"
+        res_alias = self.client.get(reverse("company_list"), {"city": "Bangalore"})
+        self.assertEqual(res_alias.status_code, 200)
+        self.assertContains(res_alias, "Zeta Technologies")
+        self.assertNotContains(res_alias, "Tata Motors")
+
+        # Filter by city + industry
+        res_both = self.client.get(reverse("company_list"), {"city": "Bengaluru", "industry": "Information Technology"})
+        self.assertEqual(res_both.status_code, 200)
+        self.assertContains(res_both, "Zeta Technologies")
+
+        # Filter by city + mismatching industry
+        res_mismatch = self.client.get(reverse("company_list"), {"city": "Bengaluru", "industry": "Automotive"})
+        self.assertEqual(res_mismatch.status_code, 200)
+        self.assertNotContains(res_mismatch, "Zeta Technologies")
+
+    def test_api_company_list_city_filter(self):
+        Company.objects.create(
+            name="Wipro",
+            domain="wipro.com",
+            country="India",
+            headquarters="Bengaluru, Karnataka",
+            industry="Information Technology",
+        )
+        response = self.client.get(reverse("api_companies"), {"city": "Bengaluru"})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        names = [c["name"] for c in data["results"]]
+        self.assertIn("Wipro", names)
+
     def test_company_detail_view(self):
         response = self.client.get(reverse("company_detail", kwargs={"pk": self.company.pk}))
         self.assertEqual(response.status_code, 200)

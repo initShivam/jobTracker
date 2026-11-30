@@ -25,46 +25,129 @@
 
   <!-- Search & Filter Form -->
   <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 mb-8 shadow-sm">
-    <form method="get" class="grid grid-cols-1 md:grid-cols-5 gap-3">
-      <div class="md:col-span-2">
-        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Company / Domain</label>
-        <input type="text"
-               name="q"
-               value="{{ query }}"
-               placeholder="Search directory by name, domain..."
-               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+    <form method="get" id="company-filter-form" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+        <!-- Main Search: Company / Domain / Keyword -->
+        <div class="lg:col-span-3">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Company / Keyword</label>
+          <input type="text"
+                 name="q"
+                 value="{{ query }}"
+                 placeholder="Search by name, domain, tech..."
+                 class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+
+        <!-- City Search Filter (Specially optimized for Indian Cities) -->
+        <div class="lg:col-span-3">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1 flex items-center gap-1">
+            <span>City / Tech Hub</span>
+            <span class="text-[10px] text-amber-600 dark:text-amber-400 font-bold">🇮🇳 India</span>
+          </label>
+          <div class="relative">
+            <input type="text"
+                   name="city"
+                   id="city-filter-input"
+                   list="indian-cities-list"
+                   value="{{ city_filter }}"
+                   placeholder="e.g. Bengaluru, Pune, Mumbai..."
+                   autocomplete="off"
+                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <datalist id="indian-cities-list">
+              {% for city_name in all_cities %}
+                <option value="{{ city_name }}">
+              {% endfor %}
+            </datalist>
+          </div>
+        </div>
+
+        <!-- Industry Filter -->
+        <div class="lg:col-span-3">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Industry</label>
+          <select name="industry"
+                  class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">All Industries</option>
+            {% for ind in all_industries %}
+              <option value="{{ ind }}" {% if industry_filter == ind %}selected{% endif %}>{{ ind }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Country Filter -->
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Country</label>
+          <select name="country"
+                  class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">All Countries</option>
+            {% for c in all_countries %}
+              <option value="{{ c }}" {% if country_filter == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="lg:col-span-1 flex items-center gap-1.5">
+          <button type="submit"
+                  class="w-full px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition">
+            Filter
+          </button>
+        </div>
       </div>
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Country</label>
-        <select name="country"
-                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <option value="">All Countries</option>
-          {% for c in all_countries %}
-            <option value="{{ c }}" {% if country_filter == c %}selected{% endif %}>{{ c }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Industry</label>
-        <select name="industry"
-                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <option value="">All Industries</option>
-          {% for ind in all_industries %}
-            <option value="{{ ind }}" {% if industry_filter == ind %}selected{% endif %}>{{ ind }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="flex items-end gap-2">
-        <button type="submit"
-                class="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm">
-          Filter
+
+      <!-- Quick Indian Tech Hubs Chips -->
+      <div class="pt-3 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center gap-1.5">
+        <span class="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
+          <span>🇮🇳 Top Hubs:</span>
+        </span>
+        <button type="button"
+                onclick="applyCityFilter('')"
+                class="px-2.5 py-1 text-xs rounded-full font-medium transition cursor-pointer {% if not city_filter %}bg-blue-600 text-white font-semibold{% else %}bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200{% endif %}">
+          All
         </button>
-        {% if query or country_filter or industry_filter or status_filter %}
-          <a href="{% url 'company_list' %}" class="px-3 py-2 text-sm text-slate-600 dark:text-slate-400 hover:underline">Clear</a>
+        {% for popular_city in popular_indian_cities %}
+          <button type="button"
+                  onclick="applyCityFilter('{{ popular_city }}')"
+                  class="px-2.5 py-1 text-xs rounded-full font-medium transition cursor-pointer {% if city_filter|lower == popular_city|lower %}bg-blue-600 text-white font-semibold{% else %}bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700{% endif %}">
+            {{ popular_city }}
+          </button>
+        {% endfor %}
+        {% if query or country_filter or city_filter or industry_filter or status_filter %}
+          <a href="{% url 'company_list' %}" class="ml-auto text-xs text-slate-500 hover:text-slate-800 dark:hover:text-white underline">Reset filters</a>
         {% endif %}
       </div>
     </form>
   </div>
+
+  <!-- City & Industry Discovery Context Bar -->
+  {% if city_filter %}
+    <div class="mb-6 p-4 rounded-xl bg-orange-50/80 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+          <h2 class="text-sm font-bold text-slate-900 dark:text-white m-0">
+            Companies in {{ city_filter }}
+            {% if industry_filter %}• <span class="text-orange-600 dark:text-orange-400">{{ industry_filter }}</span>{% endif %}
+          </h2>
+          <span class="text-xs text-slate-500">({{ page_obj.paginator.count }} found)</span>
+        </div>
+        {% if city_industries %}
+          <div class="mt-2 flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-slate-600 dark:text-slate-400 font-medium mr-1">Industries in {{ city_filter }}:</span>
+            {% for ind in city_industries %}
+              <a href="?city={{ city_filter }}&industry={{ ind }}"
+                 class="px-2 py-0.5 rounded-md text-xs font-medium transition no-underline {% if industry_filter == ind %}bg-orange-600 text-white font-semibold{% else %}bg-white dark:bg-slate-800 border border-orange-200 dark:border-orange-800 text-slate-700 dark:text-slate-300 hover:bg-orange-100/60{% endif %}">
+                {{ ind }}
+              </a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      <div>
+        <a href="{% url 'company_list' %}" class="text-xs text-orange-600 dark:text-orange-400 font-semibold hover:underline whitespace-nowrap">
+          &times; Clear city filter
+        </a>
+      </div>
+    </div>
+  {% endif %}
 
   <!-- On-Demand External Search Modal -->
   <div id="external-search-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 hidden">
@@ -114,9 +197,27 @@
                   {{ item.company.name }}
                 </a>
               </h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {{ item.company.domain }} {% if item.company.country %}• {{ item.company.country }}{% endif %}
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span>{{ item.company.domain }}</span>
+                {% if item.company.headquarters %}
+                  <span class="text-slate-300 dark:text-slate-600">•</span>
+                  <span class="inline-flex items-center gap-1 text-slate-700 dark:text-slate-300 font-medium">
+                    <svg class="w-3 h-3 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    {{ item.company.headquarters }}
+                  </span>
+                {% endif %}
+                {% if item.company.country %}
+                  <span class="text-slate-300 dark:text-slate-600">•</span>
+                  <span>{{ item.company.country }}</span>
+                {% endif %}
               </p>
+              {% if item.company.industry %}
+                <div class="mt-1.5">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/40">
+                    {{ item.company.industry }}
+                  </span>
+                </div>
+              {% endif %}
             </div>
             <div class="flex flex-col items-end gap-1">
               {% if item.company.identity_status == "verified" %}
@@ -212,6 +313,15 @@
 
 <!-- Modal Script -->
 <script>
+function applyCityFilter(cityName) {
+  const form = document.getElementById("company-filter-form");
+  const cityInput = document.getElementById("city-filter-input");
+  if (cityInput && form) {
+    cityInput.value = cityName;
+    form.submit();
+  }
+}
+
 document.addEventListener("DOMContentLoaded", function() {
   const modal = document.getElementById("external-search-modal");
   const openBtn = document.getElementById("open-external-search-btn");
@@ -249,6 +359,14 @@ document.addEventListener("DOMContentLoaded", function() {
     searchInput.focus();
   });
   closeBtn.addEventListener("click", () => modal.classList.add("hidden"));
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+      modal.classList.add("hidden");
+    }
+  });
 
   submitBtn.addEventListener("click", performSearch);
   searchInput.addEventListener("keypress", (e) => {
@@ -271,6 +389,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
     loading.classList.remove("hidden");
     resultsDiv.innerHTML = "";
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Searching...";
 
     try {
       const res = await fetch("{% url 'api_companies_search_external' %}", {
@@ -294,6 +414,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
       const data = await res.json();
       loading.classList.add("hidden");
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Search External";
 
       if (!data.candidates || data.candidates.length === 0) {
         resultsDiv.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4">No candidates found for '${escapeHtml(q)}'.</p>`;
@@ -372,6 +494,8 @@ document.addEventListener("DOMContentLoaded", function() {
       });
     } catch (err) {
       loading.classList.add("hidden");
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Search External";
       resultsDiv.innerHTML = `<p class="text-xs text-red-500 text-center py-4">Error searching external sources: ${escapeHtml(err.message || String(err))}</p>`;
     }
   }

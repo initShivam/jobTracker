@@ -21,7 +21,7 @@
     
     <div class="flex items-center gap-3">
       {% if account and account.is_active %}
-        <form method="post" action="{% url 'email_integration:sync_now' %}">
+        <form method="post" action="{% url 'email_integration:sync_now' %}" onsubmit="const b = this.querySelector('button'); b.disabled = true; b.innerHTML = '<span class=\'inline-block animate-spin\'>&#8635;</span> <span>Syncing...</span>';">
           {% csrf_token %}
           <button type="submit"
                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition">
@@ -206,7 +206,7 @@
         <span class="text-xs text-slate-400 font-medium">Showing up to last 30 messages</span>
       </div>
       {% if recent_emails %}
-        <form method="post" action="{% url 'email_integration:reprocess_all' %}">
+        <form method="post" action="{% url 'email_integration:reprocess_all' %}" onsubmit="const b = this.querySelector('button'); b.disabled = true; b.innerHTML = '<span class=\'inline-block animate-spin\'>&#8635;</span> <span>Reprocessing...</span>';">
           {% csrf_token %}
           <button type="submit"
                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition border border-slate-200">
@@ -237,17 +237,17 @@
                 <td class="py-3 px-4 text-slate-500 whitespace-nowrap">
                   {{ email.received_at|date:"d M, H:i"|default:"—" }}
                 </td>
-                <td class="py-3 px-4 max-w-xs">
-                  <div class="font-semibold text-slate-800 truncate" title="{{ email.subject }}">
+                <td class="py-3 px-4 max-w-xs min-w-0">
+                  <div class="font-semibold text-slate-800 dark:text-slate-200 truncate" title="{{ email.subject }}">
                     {{ email.subject|default:"(No Subject)" }}
                   </div>
-                  <div class="text-[11px] text-slate-400 truncate" title="{{ email.sender }}">
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate" title="{{ email.sender }}">
                     {{ email.sender }}
                   </div>
                 </td>
-                <td class="py-3 px-4">
-                  <div class="font-semibold text-slate-800">{{ email.detected_company|default:"—" }}</div>
-                  <div class="text-[11px] text-slate-400">{{ email.detected_role|default:"—" }}</div>
+                <td class="py-3 px-4 min-w-0 max-w-[180px]">
+                  <div class="font-semibold text-slate-800 dark:text-slate-200 break-words [overflow-wrap:anywhere]">{{ email.detected_company|default:"—" }}</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 break-words [overflow-wrap:anywhere]">{{ email.detected_role|default:"—" }}</div>
                 </td>
                 <td class="py-3 px-4 whitespace-nowrap">
                   {% if email.event_type == "APPLICATION_CONFIRMATION" or email.event_type == "APPLICATION_SUBMITTED" %}
@@ -308,8 +308,16 @@
                     {% endif %}
                   </div>
                   {% if email.processing_error %}
-                    <div class="text-[11px] text-slate-400 mt-0.5 line-clamp-2" title="{{ email.processing_error }}">
-                      {{ email.processing_error }}
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 break-words [overflow-wrap:anywhere]" title="{{ email.processing_error }}">
+                      {% if "\\b" in email.processing_error or "Matched confirmation pattern" in email.processing_error %}
+                        Matched application confirmation rule
+                      {% elif "Matched rejection pattern" in email.processing_error %}
+                        Matched rejection notice rule
+                      {% elif "Matched interview pattern" in email.processing_error %}
+                        Matched interview invitation rule
+                      {% else %}
+                        {{ email.processing_error|truncatechars:120 }}
+                      {% endif %}
                     </div>
                   {% endif %}
                 </td>

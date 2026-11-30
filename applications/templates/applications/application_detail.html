@@ -161,9 +161,31 @@
                   </div>
                 {% endif %}
                 {% if evt.evidence_summary %}
-                  <p class="text-xs text-slate-600 mt-1 bg-slate-50 p-2 rounded-lg border border-slate-100 font-mono text-[11px] m-0">
-                    {{ evt.evidence_summary|truncatechars:180 }}
-                  </p>
+                  <div class="mt-1.5 min-w-0">
+                    <p class="text-xs text-slate-600 dark:text-slate-300 m-0 break-words [overflow-wrap:anywhere]">
+                      {% if "Matched confirmation pattern" in evt.evidence_summary or "\\b" in evt.evidence_summary %}
+                        Reason: The email contains a recognized job application confirmation phrase.
+                      {% elif "Matched rejection pattern" in evt.evidence_summary %}
+                        Reason: The email contains a recognized application status update.
+                      {% elif "Matched interview pattern" in evt.evidence_summary %}
+                        Reason: The email contains an interview invitation or schedule notice.
+                      {% elif "Matched assessment pattern" in evt.evidence_summary %}
+                        Reason: The email contains an online assessment invitation.
+                      {% elif "Matched offer pattern" in evt.evidence_summary %}
+                        Reason: The email contains a formal job offer notice.
+                      {% else %}
+                        {{ evt.evidence_summary|truncatechars:180 }}
+                      {% endif %}
+                    </p>
+                    {% if "\\b" in evt.evidence_summary or "pattern:" in evt.evidence_summary or evt.evidence_summary|length > 60 %}
+                      <details class="mt-1 text-[11px] text-slate-400 dark:text-slate-400 group">
+                        <summary class="cursor-pointer hover:text-orange-600 dark:hover:text-orange-400 select-none transition">View technical diagnostics</summary>
+                        <div class="mt-1 p-2 bg-slate-50 dark:bg-slate-900/60 rounded-lg border border-slate-200 dark:border-slate-800 font-mono text-[10px] text-slate-500 dark:text-slate-400 break-all [overflow-wrap:anywhere]">
+                          {{ evt.evidence_summary }}
+                        </div>
+                      </details>
+                    {% endif %}
+                  </div>
                 {% endif %}
                 {% if evt.processed_email and evt.processed_email.provider_thread_id %}
                   <a href="https://mail.google.com/mail/u/0/#all/{{ evt.processed_email.provider_thread_id }}"

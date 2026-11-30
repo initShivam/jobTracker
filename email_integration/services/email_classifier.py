@@ -125,42 +125,42 @@ class RuleBasedClassifier:
         # 1. Job Alert Detection (Highest priority to avoid creating false applications)
         for p in JOB_ALERT_SUBJECT_PATTERNS:
             if p.search(email.subject):
-                return "JOB_ALERT", 0.98, f"Subject matched job alert pattern: {p.pattern}"
+                return "JOB_ALERT", 0.98, "Subject contains a job alert or recommendation digest phrase."
 
         alert_body_hits = sum(1 for p in JOB_ALERT_BODY_PATTERNS if p.search(combined))
         if alert_body_hits >= 2:
-            return "JOB_ALERT", 0.95, "Body contains multiple job recommendation alert phrases"
+            return "JOB_ALERT", 0.95, "Body contains multiple job recommendation alert phrases."
 
         # 2. Marketing / Promotional / Unrelated Platform Notifications
         if any(p.search(email.subject) for p in MARKETING_PATTERNS):
-            return "MARKETING", 0.95, "Subject contains newsletter or marketing terms"
+            return "MARKETING", 0.95, "Subject contains newsletter or marketing terms."
 
         if any(p.search(email.subject) for p in UNRELATED_NOTIFICATION_PATTERNS):
-            return "UNRELATED_NOTIFICATION", 0.95, "Subject matched non-job platform notification pattern"
+            return "UNRELATED_NOTIFICATION", 0.95, "Subject matches non-job platform notification format."
 
         # 3. Application Confirmation / Submission
         for p in CONFIRMATION_PATTERNS:
             if p.search(email.subject) or p.search(combined[:1000]):
-                return "APPLICATION_CONFIRMATION", 0.95, f"Matched confirmation pattern: {p.pattern}"
+                return "APPLICATION_CONFIRMATION", 0.95, "Reason: The email contains a recognized job application confirmation phrase."
 
         # 4. Rejection
         for p in REJECTION_PATTERNS:
             if p.search(combined):
-                return "REJECTION", 0.94, f"Matched rejection pattern: {p.pattern}"
+                return "REJECTION", 0.94, "Reason: The email contains a recognized job application status update."
 
         # 5. Interview Invitation
         for p in INTERVIEW_PATTERNS:
             if p.search(email.subject) or p.search(combined[:1000]):
-                return "INTERVIEW_INVITATION", 0.92, f"Matched interview pattern: {p.pattern}"
+                return "INTERVIEW_INVITATION", 0.92, "Reason: The email contains an interview invitation or schedule notice."
 
         # 6. Assessment Invitation
         for p in ASSESSMENT_PATTERNS:
             if p.search(email.subject) or p.search(combined[:1000]):
-                return "ASSESSMENT_INVITATION", 0.90, f"Matched assessment pattern: {p.pattern}"
+                return "ASSESSMENT_INVITATION", 0.90, "Reason: The email contains an online assessment or technical challenge invitation."
 
         # 7. Offer
         for p in OFFER_PATTERNS:
             if p.search(email.subject) or p.search(combined[:1000]):
-                return "OFFER", 0.95, f"Matched offer pattern: {p.pattern}"
+                return "OFFER", 0.95, "Reason: The email contains a formal job offer notice."
 
         return None, 0.0, "Needs AI classification"
