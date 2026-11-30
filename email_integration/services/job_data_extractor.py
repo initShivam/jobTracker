@@ -138,13 +138,13 @@ class JobDataExtractor:
 
         company_name = data.get("company_name")
         if company_name and isinstance(company_name, str):
-            company_name = company_name.strip()[:200]
+            company_name = company_name.strip()[:255]
         else:
             company_name = None
 
         job_role = data.get("job_role")
         if job_role and isinstance(job_role, str):
-            job_role = job_role.strip()[:200]
+            job_role = job_role.strip()[:500]
         else:
             job_role = None
 
@@ -183,9 +183,9 @@ class JobDataExtractor:
             "source": source_platform or "Other",
             "source_platform": source_platform or "Other",
             "application_date": app_date or (email.received_at.strftime("%Y-%m-%d") if email.received_at else None),
-            "job_location": (data.get("job_location") or "")[:150],
-            "job_url": (data.get("job_url") or None),
-            "recruiter_name": (data.get("recruiter_name") or "")[:150],
+            "job_location": (data.get("job_location") or "")[:255],
+            "job_url": ((data.get("job_url") or "").strip()[:1000] or None),
+            "recruiter_name": (data.get("recruiter_name") or "")[:255],
             "interview_date": interview_date,
             "interview_time": (data.get("interview_time") or "")[:20],
             "application_reference": (data.get("application_reference") or "")[:100],
@@ -359,7 +359,7 @@ class JobDataExtractor:
         # Extract direct job posting URL from email body if present
         job_url = ""
         m_url = re.search(
-            r"https?://(?:[a-zA-Z0-9-]+\.)*linkedin\.com/jobs/view/[0-9a-zA-Z_/-]+",
+            r"https?://(?:[a-zA-Z0-9-]+\.)*linkedin\.com/jobs/view/[0-9a-zA-Z_/?&=~#%.:-]+",
             email.clean_text,
             re.IGNORECASE,
         )
@@ -399,16 +399,16 @@ class JobDataExtractor:
             "is_job_related": event not in ("UNKNOWN", "MARKETING", "UNRELATED_NOTIFICATION"),
             "is_application_event": is_app,
             "event_type": event,
-            "company_name": company,
-            "job_role": role,
-            "job_title": role,
+            "company_name": (company[:255] if company else None),
+            "job_role": (role[:500] if role else None),
+            "job_title": (role[:500] if role else None),
             "application_status": "APPLIED" if event in ("APPLICATION_CONFIRMATION", "APPLICATION_SUBMITTED") else (StatusMapper.map_event_to_status(event) or "Applied"),
             "source": source_platform,
             "source_platform": source_platform,
             "application_date": email.received_at.strftime("%Y-%m-%d") if email.received_at else None,
             "job_location": "",
-            "job_url": job_url or None,
-            "recruiter_name": email.sender_name if is_app else "",
+            "job_url": (job_url.strip()[:1000] if job_url else None),
+            "recruiter_name": (email.sender_name[:255] if is_app and email.sender_name else ""),
             "interview_date": None,
             "interview_time": "",
             "application_reference": "",

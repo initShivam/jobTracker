@@ -61,8 +61,8 @@ class EmailNormalizer:
         thread_id = raw_msg.get("threadId", "")
         snippet = html.unescape(raw_msg.get("snippet", ""))
 
-        payload = raw_msg.get("payload", {})
-        headers_list = payload.get("headers", [])
+        payload = raw_msg.get("payload") or {}
+        headers_list = payload.get("headers") or []
         headers_map: Dict[str, str] = {}
         for h in headers_list:
             headers_map[h.get("name", "").lower()] = h.get("value", "")

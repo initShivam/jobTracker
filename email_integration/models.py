@@ -51,7 +51,7 @@ class EmailAccount(models.Model):
         blank=True,
     )
     sync_cursor = models.CharField(
-        max_length=128,
+        max_length=255,
         blank=True,
         default="",
         help_text="Gmail historyId or sync cursor for incremental updates",
@@ -106,11 +106,11 @@ class ProcessedEmail(models.Model):
         related_name="processed_emails",
     )
     provider_message_id = models.CharField(
-        max_length=128,
+        max_length=255,
         db_index=True,
     )
     provider_thread_id = models.CharField(
-        max_length=128,
+        max_length=255,
         blank=True,
         db_index=True,
     )
@@ -119,17 +119,15 @@ class ProcessedEmail(models.Model):
         blank=True,
     )
     sender = models.CharField(
-        max_length=255,
-        blank=True,
-        default="",
-    )
-    subject = models.CharField(
         max_length=500,
         blank=True,
         default="",
     )
-    snippet = models.CharField(
-        max_length=500,
+    subject = models.TextField(
+        blank=True,
+        default="",
+    )
+    snippet = models.TextField(
         blank=True,
         default="",
     )
@@ -144,12 +142,12 @@ class ProcessedEmail(models.Model):
         default="",
     )
     detected_company = models.CharField(
-        max_length=200,
+        max_length=255,
         blank=True,
         default="",
     )
     detected_role = models.CharField(
-        max_length=200,
+        max_length=500,
         blank=True,
         default="",
     )

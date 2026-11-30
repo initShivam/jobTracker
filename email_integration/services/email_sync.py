@@ -1,3 +1,4 @@
+import re
 import datetime
 from email.utils import parseaddr
 import logging
@@ -56,6 +57,7 @@ class EmailSyncService:
             "updates_detected": 0,
             "reviews_queued": 0,
             "ignored": 0,
+            "failed": 0,
         }
 
         try:
@@ -94,11 +96,20 @@ class EmailSyncService:
                     logger.warning("Failed retrieving message %s: %s", msg_id, fetch_err)
                     continue
 
-                cls._process_single_message(
-                    email_account=email_account,
-                    raw_msg=raw_msg,
-                    stats=stats,
-                )
+                try:
+                    cls._process_single_message(
+                        email_account=email_account,
+                        raw_msg=raw_msg,
+                        stats=stats,
+                    )
+                except Exception as msg_err:
+                    cls._handle_single_message_failure(
+                        email_account=email_account,
+                        msg_id=msg_id,
+                        raw_msg=raw_msg,
+                        exc=msg_err,
+                        stats=stats,
+                    )
 
             # Update latest history cursor from profile
             try:
@@ -110,7 +121,23 @@ class EmailSyncService:
                 logger.debug("Could not fetch profile historyId: %s", prof_err)
 
             email_account.last_synced_at = timezone.now()
-            email_account.last_sync_status = "success"
+            if stats.get("failed", 0) > 0 and stats["messages_processed"] == 0:
+                email_account.last_sync_status = "failed"
+                email_account.last_sync_error = f"{stats['failed']} message(s) failed during processing."
+                stats["status"] = "failed"
+                stats["error"] = email_account.last_sync_error
+            elif stats.get("failed", 0) > 0:
+                email_account.last_sync_status = "partial"
+                email_account.last_sync_error = (
+                    f"Processed {stats['messages_processed']} message(s); "
+                    f"{stats['failed']} message(s) failed."
+                )
+                stats["status"] = "partial"
+            else:
+                email_account.last_sync_status = "success"
+                email_account.last_sync_error = ""
+                stats["status"] = "success"
+
             email_account.emails_processed_count += stats["messages_processed"]
             email_account.applications_imported_count += stats["applications_created"]
             email_account.updates_detected_count += stats["updates_detected"]
@@ -118,6 +145,7 @@ class EmailSyncService:
                 update_fields=[
                     "last_synced_at",
                     "last_sync_status",
+                    "last_sync_error",
                     "sync_cursor",
                     "emails_processed_count",
                     "applications_imported_count",
@@ -125,7 +153,6 @@ class EmailSyncService:
                 ]
             )
 
-            stats["status"] = "success"
             return stats
 
         except (TokenRevokedError, TokenError) as tok_err:
@@ -147,6 +174,90 @@ class EmailSyncService:
             email_account.last_sync_error = "An error occurred during synchronization."
             email_account.save(update_fields=["last_sync_status", "last_sync_error"])
             return {"status": "failed", "error": str(exc)}
+
+    @classmethod
+    def _handle_single_message_failure(
+        cls,
+        email_account: EmailAccount,
+        msg_id: str,
+        raw_msg: Dict[str, Any],
+        exc: Exception,
+        stats: Dict[str, int],
+    ):
+        """Logs detailed diagnosis for a failed message and marks it failed to prevent sync stalls."""
+        stats["failed"] = stats.get("failed", 0) + 1
+
+        payload = (raw_msg.get("payload") if isinstance(raw_msg, dict) else None) or {}
+        headers_list = payload.get("headers") or []
+        headers_map = {h.get("name", "").lower(): h.get("value", "") for h in headers_list if isinstance(h, dict)}
+        safe_sender = headers_map.get("from", "")[:500]
+        safe_subject = headers_map.get("subject", "")
+        safe_snippet = (raw_msg.get("snippet", "") if isinstance(raw_msg, dict) else "")
+
+        failed_field = "unknown"
+        actual_length = "unknown"
+        expected_max_length = "unknown"
+
+        exc_str = str(exc)
+        m_var = re.search(r"character varying\((\d+)\)", exc_str)
+        if m_var:
+            expected_max_length = int(m_var.group(1))
+
+        # Check candidate values if field overflow occurred
+        try:
+            normalized = EmailNormalizer.parse_gmail_message(raw_msg)
+            extracted = JobDataExtractor.extract(normalized)
+            field_checks = [
+                ("JobApplication.job_link", extracted.get("job_url"), 1000),
+                ("JobApplication.company", extracted.get("company_name"), 255),
+                ("JobApplication.role", extracted.get("job_title") or extracted.get("job_role"), 500),
+                ("JobApplication.location", extracted.get("job_location"), 255),
+                ("JobApplication.recruiter_name", extracted.get("recruiter_name"), 255),
+                ("ProcessedEmail.detected_company", extracted.get("company_name"), 255),
+                ("ProcessedEmail.detected_role", extracted.get("job_title") or extracted.get("job_role"), 500),
+                ("ProcessedEmail.sender", normalized.sender, 500),
+                ("ProcessedEmail.provider_message_id", normalized.message_id, 255),
+                ("ProcessedEmail.provider_thread_id", normalized.thread_id, 255),
+            ]
+            for f_name, f_val, f_max in field_checks:
+                if f_val and isinstance(f_val, str) and len(f_val) > f_max:
+                    failed_field = f_name
+                    actual_length = len(f_val)
+                    expected_max_length = f_max
+                    break
+        except Exception:
+            pass
+
+        # Detailed logging without sensitive authentication tokens or email bodies
+        logger.error(
+            "Email sync processing failed: UID=%s | Sender=%s | Subject=%s | FailedField=%s | ActualLength=%s | ExpectedMaxLength=%s | Error=%s",
+            msg_id,
+            safe_sender,
+            safe_subject[:200],
+            failed_field,
+            actual_length,
+            expected_max_length,
+            exc_str[:400],
+            exc_info=True,
+        )
+
+        try:
+            with transaction.atomic():
+                ProcessedEmail.objects.update_or_create(
+                    email_account=email_account,
+                    provider_message_id=str(msg_id)[:255],
+                    defaults={
+                        "provider_thread_id": str(raw_msg.get("threadId", "") if isinstance(raw_msg, dict) else "")[:255],
+                        "sender": safe_sender[:500],
+                        "subject": safe_subject,
+                        "snippet": safe_snippet,
+                        "processing_status": "failed",
+                        "processing_error": f"Failed: {exc_str[:300]} (Field: {failed_field})",
+                        "processed_at": timezone.now(),
+                    },
+                )
+        except Exception as save_err:
+            logger.warning("Could not persist failed ProcessedEmail for UID %s: %s", msg_id, save_err)
 
     @classmethod
     def _discover_new_message_ids(
@@ -206,12 +317,12 @@ class EmailSyncService:
                 defaults={
                     "provider_thread_id": normalized.thread_id,
                     "received_at": normalized.received_at,
-                    "sender": normalized.sender[:255],
-                    "subject": normalized.subject[:500],
-                    "snippet": normalized.snippet[:500],
+                    "sender": normalized.sender[:500],
+                    "subject": normalized.subject,
+                    "snippet": normalized.snippet,
                     "event_type": extracted.get("event_type", "UNKNOWN"),
-                    "detected_company": (extracted.get("company_name") or "")[:200],
-                    "detected_role": (extracted.get("job_title") or extracted.get("job_role") or "")[:200],
+                    "detected_company": (extracted.get("company_name") or "")[:255],
+                    "detected_role": (extracted.get("job_title") or extracted.get("job_role") or "")[:500],
                     "classification_confidence": extracted.get("confidence", 0.5),
                     "processed_at": timezone.now(),
                 },
@@ -274,8 +385,8 @@ class EmailSyncService:
 
         with transaction.atomic():
             processed_email.event_type = extracted.get("event_type", "UNKNOWN")
-            processed_email.detected_company = (extracted.get("company_name") or "")[:200]
-            processed_email.detected_role = (extracted.get("job_title") or extracted.get("job_role") or "")[:200]
+            processed_email.detected_company = (extracted.get("company_name") or "")[:255]
+            processed_email.detected_role = (extracted.get("job_title") or extracted.get("job_role") or "")[:500]
             processed_email.classification_confidence = extracted.get("confidence", 0.5)
             processed_email.processed_at = timezone.now()
             processed_email.processing_error = ""
@@ -419,8 +530,8 @@ class EmailSyncService:
 
         # Case C: Confirmed application event (new application or duplicate prevention)
         if event_type in ("APPLICATION_CONFIRMATION", "APPLICATION_SUBMITTED") and extracted.get("company_name"):
-            company = extracted["company_name"].strip()
-            role = (extracted.get("job_title") or extracted.get("job_role") or "Applicant").strip()
+            company = extracted["company_name"].strip()[:255]
+            role = (extracted.get("job_title") or extracted.get("job_role") or "Applicant").strip()[:500]
             source = extracted.get("source_platform") or extracted.get("source")
             if source not in VALID_SOURCES:
                 source = "Other"
@@ -440,9 +551,9 @@ class EmailSyncService:
                     existing_app.pk,
                 )
                 if not existing_app.job_link and extracted.get("job_url"):
-                    existing_app.job_link = extracted["job_url"]
+                    existing_app.job_link = (extracted["job_url"] or "")[:1000]
                 if not existing_app.recruiter_email and normalized.sender_email:
-                    existing_app.recruiter_email = normalized.sender_email
+                    existing_app.recruiter_email = (normalized.sender_email or "")[:254]
                 if hasattr(existing_app, "last_email_update_at"):
                     existing_app.last_email_update_at = timezone.now()
                 existing_app.save()
@@ -471,15 +582,15 @@ class EmailSyncService:
 
             new_app = JobApplication(
                 user=user,
-                company=company,
-                role=role,
+                company=company[:255],
+                role=role[:500],
                 status="Applied",
                 application_source=source,
                 applied_date=app_date,
-                location=extracted.get("job_location") or "",
-                job_link=extracted.get("job_url") or "",
-                recruiter_name=extracted.get("recruiter_name") or "",
-                recruiter_email=normalized.sender_email or "",
+                location=(extracted.get("job_location") or "")[:255],
+                job_link=(extracted.get("job_url") or "")[:1000],
+                recruiter_name=(extracted.get("recruiter_name") or "")[:255],
+                recruiter_email=(normalized.sender_email or "")[:254],
                 notes=f"Auto-imported from email: {normalized.subject}\n{evidence_text}".strip(),
             )
             if hasattr(new_app, "created_via"):

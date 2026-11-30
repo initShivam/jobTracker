@@ -115,11 +115,11 @@ class JobApplication(models.Model):
     # Company Details
     
     company = models.CharField(
-        max_length=200
+        max_length=255
     )
 
     role = models.CharField(
-        max_length=200
+        max_length=500
     )
 
     employment_type = models.CharField(
@@ -168,11 +168,12 @@ class JobApplication(models.Model):
 
     # Job Details
     location = models.CharField(
-        max_length=150,
+        max_length=255,
         blank=True
     )
 
     job_link = models.URLField(
+        max_length=1000,
         blank=True
     )
 
@@ -185,11 +186,12 @@ class JobApplication(models.Model):
     # Recruiter Details
     
     recruiter_name = models.CharField(
-        max_length=150,
+        max_length=255,
         blank=True
     )
 
     recruiter_email = models.EmailField(
+        max_length=255,
         blank=True
     )
 
@@ -335,7 +337,7 @@ class Resume(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="resumes")
     title = models.CharField(max_length=160, default="My Resume")
     content = models.JSONField(default=dict, blank=True)
-    target_role = models.CharField(max_length=200, blank=True)
+    target_role = models.CharField(max_length=255, blank=True)
     template = models.CharField(max_length=24, choices=TEMPLATE_CHOICES, default="ats_classic")
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="draft")
     parent = models.ForeignKey("self", on_delete=models.SET_NULL, blank=True, null=True, related_name="versions")
@@ -354,9 +356,9 @@ class JobPosting(models.Model):
     """A normalized external job listing retained for recommendations."""
 
     title = models.CharField(max_length=300)
-    company_name = models.CharField(max_length=200)
+    company_name = models.CharField(max_length=255)
     description = models.TextField()
-    location = models.CharField(max_length=200, blank=True)
+    location = models.CharField(max_length=255, blank=True)
     country = models.CharField(max_length=100, blank=True)
     work_mode = models.CharField(
         max_length=20,
@@ -457,7 +459,7 @@ class JobSkillRequirement(models.Model):
         related_name="skill_requirements",
     )
     normalized_skill = models.CharField(max_length=160)
-    original_label = models.CharField(max_length=200)
+    original_label = models.CharField(max_length=255)
     requirement_type = models.CharField(
         max_length=20,
         choices=JOB_REQUIREMENT_TYPE_CHOICES,
