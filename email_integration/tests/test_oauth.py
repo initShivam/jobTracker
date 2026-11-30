@@ -106,7 +106,7 @@ class GmailOAuthTests(TestCase):
         # Mock userinfo
         mock_get.return_value = MagicMock(
             status_code=200,
-            json=lambda: {"email": "usera.jobsearch@gmail.com"},
+            json=lambda: {"email": "usera.jobsearch@gmail.com", "email_verified": True},
         )
 
         response = self.client.get(reverse("email_integration:callback") + "?code=valid-code&state=valid-state-123")
@@ -118,6 +118,56 @@ class GmailOAuthTests(TestCase):
         # Verify token was encrypted at rest
         self.assertNotEqual(account.encrypted_refresh_token, "mock-refresh-token-1")
         self.assertEqual(decrypt_token(account.encrypted_refresh_token), "mock-refresh-token-1")
+
+    @patch("email_integration.views.requests.post")
+    @patch("email_integration.views.requests.get")
+    def test_callback_does_not_guess_mailbox_when_google_identity_lookup_fails(self, mock_get, mock_post):
+        self.client.login(username="usera", password="passwordA123!")
+        session = self.client.session
+        session["gmail_oauth_state"] = "valid-state-123"
+        session.save()
+        mock_post.return_value = MagicMock(
+            status_code=200,
+            json=lambda: {
+                "access_token": "mock-access-token-1",
+                "refresh_token": "mock-refresh-token-1",
+                "scope": "https://www.googleapis.com/auth/gmail.readonly email openid",
+            },
+        )
+        mock_get.return_value = MagicMock(status_code=503, json=lambda: {})
+
+        response = self.client.get(
+            reverse("email_integration:callback") + "?code=valid-code&state=valid-state-123"
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(EmailAccount.objects.filter(user=self.user_a).exists())
+
+    @patch("email_integration.views.requests.post")
+    @patch("email_integration.views.requests.get")
+    def test_callback_requires_refresh_token_for_new_connection(self, mock_get, mock_post):
+        self.client.login(username="usera", password="passwordA123!")
+        session = self.client.session
+        session["gmail_oauth_state"] = "valid-state-123"
+        session.save()
+        mock_post.return_value = MagicMock(
+            status_code=200,
+            json=lambda: {
+                "access_token": "mock-access-token-1",
+                "scope": "https://www.googleapis.com/auth/gmail.readonly email openid",
+            },
+        )
+        mock_get.return_value = MagicMock(
+            status_code=200,
+            json=lambda: {"email": "usera.jobsearch@gmail.com", "email_verified": True},
+        )
+
+        response = self.client.get(
+            reverse("email_integration:callback") + "?code=valid-code&state=valid-state-123"
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(EmailAccount.objects.filter(user=self.user_a).exists())
 
     @patch("email_integration.services.token_manager.requests.post")
     def test_disconnect_revokes_token_and_marks_inactive(self, mock_post):

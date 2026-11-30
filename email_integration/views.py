@@ -140,30 +140,50 @@ class GmailCallbackView(LoginRequiredMixin, View):
             messages.error(request, "Failed to authenticate with Google. Please verify your client credentials.")
             return redirect("email_integration:dashboard")
 
-        token_data = token_resp.json()
+        try:
+            token_data = token_resp.json()
+        except (ValueError, requests.exceptions.JSONDecodeError):
+            logger.warning("Google token exchange returned an invalid response")
+            messages.error(request, "Google returned an invalid authentication response. Please try connecting again.")
+            return redirect("email_integration:dashboard")
         refresh_token = token_data.get("refresh_token")
         access_token = token_data.get("access_token")
-        granted_scope = token_data.get("scope", SCOPES)
+        granted_scope = token_data.get("scope", "")
+        granted_scopes = set(granted_scope.split())
+        if not access_token or "https://www.googleapis.com/auth/gmail.readonly" not in granted_scopes:
+            messages.error(request, "Google did not grant the Gmail read permission required for synchronization.")
+            return redirect("email_integration:dashboard")
 
-        # Retrieve user's email address from Google UserInfo endpoint
-        email_address = ""
+        # Bind the mailbox to Google's verified identity. Never substitute the
+        # application's login email when the identity lookup fails.
         try:
             userinfo_resp = requests.get(
                 GOOGLE_USERINFO_URL,
                 headers={"Authorization": f"Bearer {access_token}"},
                 timeout=10,
             )
-            if userinfo_resp.status_code == 200:
-                email_address = userinfo_resp.json().get("email", "")
+            userinfo = userinfo_resp.json() if userinfo_resp.status_code == 200 else {}
         except Exception as exc:
             logger.warning("Could not retrieve userinfo: %s", exc)
+            userinfo = {}
 
-        if not email_address:
-            # Fallback to user's registered email or generic address
-            email_address = request.user.email or f"{request.user.username}@gmail.com"
+        email_address = (userinfo.get("email") or "").strip().lower()
+        if not email_address or userinfo.get("email_verified") is not True:
+            messages.error(request, "Google could not confirm a verified mailbox address. Please try connecting again.")
+            return redirect("email_integration:dashboard")
 
-        # Encrypt the refresh token
-        encrypted_rt = encrypt_token(refresh_token) if refresh_token else ""
+        existing_account = EmailAccount.objects.filter(
+            user=request.user,
+            email_address__iexact=email_address,
+            provider="gmail",
+        ).first()
+        if not refresh_token and not (existing_account and existing_account.encrypted_refresh_token):
+            messages.error(request, "Google did not provide ongoing access for Gmail synchronization. Please reconnect and approve offline access.")
+            return redirect("email_integration:dashboard")
+
+        # Google may omit a refresh token when the user reconnects an already
+        # authorized app. Keep the stored token in that case.
+        encrypted_rt = encrypt_token(refresh_token) if refresh_token else existing_account.encrypted_refresh_token
 
         account, created = EmailAccount.objects.get_or_create(
             user=request.user,
