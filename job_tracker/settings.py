@@ -236,7 +236,8 @@ USE_I18N = True
 
 USE_TZ = True
 
-RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
+BREVO_TIMEOUT_SECONDS = float(os.getenv("BREVO_TIMEOUT_SECONDS", "15"))
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "").strip()
 
 # Use the deployment's public origin in emailed links when available. This
@@ -254,8 +255,8 @@ if PUBLIC_BASE_URL and not PUBLIC_BASE_URL.startswith(("https://", "http://")):
     PUBLIC_BASE_URL = f"https://{PUBLIC_BASE_URL}"
 
 # Route all Django mail (verification, password reset, and other send_mail
-# users) through Resend's HTTPS API, never through SMTP.
-EMAIL_BACKEND = "accounts.email_backends.ResendEmailBackend"
+# users) through Brevo's Transactional Email HTTPS API, never through SMTP.
+EMAIL_BACKEND = "accounts.email_backends.BrevoEmailBackend"
 
 # Celery/Redis automation. Automatic discovery is opt-in so deployments do
 # not begin provider requests until Redis, providers, and permissions are

@@ -6,7 +6,7 @@ from django.core import mail
 from accounts.models import Profile
 from accounts.forms import RegisterForm
 from accounts.emails import send_verification_email
-from accounts.checks import resend_email_configuration_check
+from accounts.checks import brevo_email_configuration_check
 from accounts.tokens import email_verification_token_generator
 
 
@@ -33,21 +33,21 @@ class UserProfileSignalTest(TestCase):
 
 class EmailConfigurationCheckTests(TestCase):
     @override_settings(
-        EMAIL_BACKEND="accounts.email_backends.ResendEmailBackend",
-        RESEND_API_KEY="",
+        EMAIL_BACKEND="accounts.email_backends.BrevoEmailBackend",
+        BREVO_API_KEY="",
         DEFAULT_FROM_EMAIL="verify@example.com",
     )
-    def test_warns_when_resend_key_is_missing(self):
-        warnings = resend_email_configuration_check(None)
+    def test_warns_when_brevo_key_is_missing(self):
+        warnings = brevo_email_configuration_check(None)
         self.assertIn("accounts.W001", {warning.id for warning in warnings})
 
     @override_settings(
-        EMAIL_BACKEND="accounts.email_backends.ResendEmailBackend",
-        RESEND_API_KEY="test-key",
+        EMAIL_BACKEND="accounts.email_backends.BrevoEmailBackend",
+        BREVO_API_KEY="test-key",
         DEFAULT_FROM_EMAIL="invalid sender",
     )
-    def test_warns_when_resend_sender_is_invalid(self):
-        warnings = resend_email_configuration_check(None)
+    def test_warns_when_brevo_sender_is_invalid(self):
+        warnings = brevo_email_configuration_check(None)
         self.assertIn("accounts.W002", {warning.id for warning in warnings})
 
 

@@ -123,12 +123,12 @@ Every sensitive credential, API key, and environment-specific URL is externalize
 | `GOOGLE_CLIENT_SECRET` | **Yes**| `GOCSPX-abc123...` | Google Cloud OAuth 2.0 Client Secret |
 | `GOOGLE_OAUTH_REDIRECT_URI` | **Yes** | `https://jobtracker-xxeh.onrender.com/integrations/gmail/callback/` | Exact registered Google OAuth redirect callback |
 | `EMAIL_TOKEN_ENCRYPTION_KEY` | **Yes** | `y_7F1kG9xV...` (32 url-safe base64 bytes) | Fernet symmetric key for encrypting refresh tokens |
-| `RESEND_API_KEY` | **Yes** | `re_...` | Resend API key; stored only in Render environment variables |
-| `DEFAULT_FROM_EMAIL` | **Yes** | `Nexaris <verify@your-domain.example>` | Sender address on a domain verified in Resend |
+| `BREVO_API_KEY` | **Yes** | `xkeysib-...` | Brevo API key; stored only in Render environment variables |
+| `DEFAULT_FROM_EMAIL` | **Yes** | `Nexaris <verify@your-domain.example>` | Verified sender address configured in Brevo |
 | `PUBLIC_BASE_URL` | **Yes** | `https://jobtracker-xxeh.onrender.com` | Public HTTPS origin used in verification links |
 | `ADZUNA_APP_ID` | No | `a1b2c3d4` | Credentials for public Adzuna job search API |
 
-Email is sent through the Resend API over HTTPS (port 443), so it works with Render Free's outbound SMTP restrictions. Do not configure or use SMTP variables for application mail. Resend requires an API key and a sender domain verified in its dashboard; see [Resend's Python guide](https://resend.com/docs/send-with-python).
+Email is sent through the Brevo Transactional Email API (`https://api.brevo.com/v3/smtp/email`) over HTTPS (port 443), so it works with Render Free's outbound SMTP restrictions. Do not configure or use SMTP variables for application mail. Brevo requires an API key and a verified sender configured in its dashboard; see [Brevo's transactional email API docs](https://developers.brevo.com/reference/send-transac-email).
 | `ADZUNA_APP_KEY` | No | `9876543210abcdef` | Secret for Adzuna job search API |
 | `JOOBLE_API_KEY` | No | `abc-123-def` | Credentials for Jooble XML/JSON job search API |
 

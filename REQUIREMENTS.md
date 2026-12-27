@@ -118,8 +118,8 @@ DB_HOST=<railway-postgres-host>
 DB_PORT=5432
 DB_SSLMODE=require  # Always required in production
 
-# Email (Resend HTTPS API)
-RESEND_API_KEY=<resend-api-key>
+# Email (Brevo Transactional Email HTTPS API)
+BREVO_API_KEY=<brevo-api-key>
 DEFAULT_FROM_EMAIL="Nexaris <verify@your-verified-domain.com>"
 PUBLIC_BASE_URL=https://your-app.onrender.com
 ```

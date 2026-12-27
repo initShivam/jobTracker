@@ -11,7 +11,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from .tokens import email_verification_token_generator
-from .email_backends import ResendDeliveryError
+from .email_backends import BrevoDeliveryError
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def send_verification_email(request, user):
     try:
         validate_email(user.email)
     except ValidationError:
-        logger.error("Verification email rejected before Resend: user_id=%s reason=invalid_recipient", user.pk)
+        logger.error("Verification email rejected before Brevo: user_id=%s reason=invalid_recipient", user.pk)
         return False
     try:
         sender_address = parseaddr(from_email)[1]
@@ -63,7 +63,7 @@ def send_verification_email(request, user):
             raise ValidationError("Sender address is missing.")
         validate_email(sender_address)
     except ValidationError:
-        logger.error("Verification email rejected before Resend: user_id=%s reason=invalid_sender", user.pk)
+        logger.error("Verification email rejected before Brevo: user_id=%s reason=invalid_sender", user.pk)
         return False
 
     try:
@@ -79,9 +79,9 @@ def send_verification_email(request, user):
             logger.error("Verification email backend accepted %s messages for user id %s", sent_count, user.pk)
             return False
         return True
-    except ResendDeliveryError as exc:
+    except BrevoDeliveryError as exc:
         logger.error(
-            "Verification email failed: user_id=%s provider=resend status=%s type=%s",
+            "Verification email failed: user_id=%s provider=brevo status=%s type=%s",
             user.pk,
             exc.code,
             exc.error_type,
@@ -89,7 +89,7 @@ def send_verification_email(request, user):
         return False
     except Exception as exc:
         logger.error(
-            "Verification email failed: user_id=%s provider=resend exception=%s",
+            "Verification email failed: user_id=%s provider=brevo exception=%s",
             user.pk,
             type(exc).__name__,
         )

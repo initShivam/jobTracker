@@ -116,7 +116,7 @@ DB_SSLMODE=require  # Always use SSL for production
 
 **Email**:
 ```bash
-RESEND_API_KEY=<resend-api-key>
+BREVO_API_KEY=<brevo-api-key>
 DEFAULT_FROM_EMAIL="Nexaris <verify@your-verified-domain.com>"
 PUBLIC_BASE_URL=https://your-app.onrender.com
 ```
