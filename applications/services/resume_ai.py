@@ -263,16 +263,20 @@ def heuristic_parse_resume(resume_text: str) -> ResumeData:
     email_match = re.search(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", resume_text)
     email = email_match.group(0) if email_match else None
 
-    # 2. Phone extraction
+    # 2. Phone extraction (supports international formats including +91 98765 43210, +1 (555) 123-4567, etc.)
     phone = None
     phone_matches = re.findall(
-        r"(?:(?:\+|00)\d{1,3}[-.\s]?)?(?:\(?\d{2,4}\)?[-.\s]?)?\d{3,4}[-.\s]?\d{3,4}\b",
+        r"(?:(?:\+|00)\d{1,3}[-.\s]?)?(?:\(?\d{2,5}\)?[-.\s]?){1,3}\d{3,5}\b",
         resume_text,
     )
     for candidate in phone_matches:
-        digits = re.sub(r"\D", "", candidate)
+        stripped = candidate.strip()
+        # Skip plain year ranges like "2020 - 2024"
+        if re.fullmatch(r"(?:19|20)\d{2}\s*[-–—]\s*(?:19|20)\d{2}", stripped):
+            continue
+        digits = re.sub(r"\D", "", stripped)
         if 7 <= len(digits) <= 15:
-            phone = candidate.strip()
+            phone = stripped
             break
 
     # 3. URL extraction (LinkedIn, GitHub, Portfolio, Other Links)
@@ -286,15 +290,44 @@ def heuristic_parse_resume(resume_text: str) -> ResumeData:
     if github_url and not github_url.startswith(("http://", "https://")):
         github_url = "https://" + github_url
 
+    # Exclude file/tech extensions that look like domains (e.g. Node.js, resume.pdf)
+    non_url_tlds = {
+        "js", "ts", "jsx", "tsx", "py", "rb", "go", "rs", "java", "cpp", "cs",
+        "c", "h", "php", "sql", "css", "scss", "html", "xml", "json", "yaml",
+        "yml", "md", "txt", "csv", "pdf", "doc", "docx", "xls", "xlsx", "ppt",
+        "pptx", "png", "jpg", "jpeg", "gif", "svg", "webp", "zip", "tar", "gz",
+        "exe", "sh", "bat", "env", "log",
+    }
+    common_bare_tlds = {
+        "com", "org", "net", "edu", "gov", "io", "dev", "me", "co", "ai", "app",
+        "in", "uk", "de", "ca", "au", "tech", "site", "online", "xyz", "info",
+        "biz", "cloud", "page", "design", "codes", "studio", "blog", "pro",
+    }
+
+    # First blank out email addresses so local parts like "jane.doe@gmail.com" aren't matched as URLs
+    text_without_emails = re.sub(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", " ", resume_text)
+
     other_links = []
-    url_matches = re.findall(r"(?:https?://)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:/[^\s,;)]*)?", resume_text)
+    url_matches = re.findall(
+        r"(?<![A-Za-z0-9@])(?:https?://|www\.)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:/[^\s,;)|]*)?",
+        text_without_emails,
+    )
     portfolio_url = None
     for url in url_matches:
         url_clean = url.rstrip(".,;)")
         if "@" in url_clean:
             continue
-        domain_part = url_clean.split("://")[-1].split("/")[0].lower()
-        if domain_part in ("gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "mail.com", "proton.me", "protonmail.com"):
+        has_explicit_scheme_or_www = url_clean.lower().startswith(("http://", "https://", "www."))
+        host_part = url_clean.split("://")[-1].split("/")[0].lower()
+        tld = host_part.rsplit(".", 1)[-1] if "." in host_part else ""
+        if not tld or tld in non_url_tlds:
+            continue
+        if not has_explicit_scheme_or_www and tld not in common_bare_tlds:
+            continue
+        # Skip plain uppercase tech acronyms like "ASP.NET" when no scheme is present
+        if not has_explicit_scheme_or_www and host_part == "asp.net":
+            continue
+        if host_part in ("gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "mail.com", "proton.me", "protonmail.com"):
             continue
         if linkedin_url and (url_clean.casefold() in linkedin_url.casefold() or linkedin_url.casefold() in url_clean.casefold()):
             continue
@@ -302,7 +335,11 @@ def heuristic_parse_resume(resume_text: str) -> ResumeData:
             continue
         if not url_clean.startswith(("http://", "https://")):
             url_clean = "https://" + url_clean
-        if not portfolio_url and any(k in url_clean.lower() for k in ("portfolio", "me", "dev", "io", "personal", "site")):
+        if not portfolio_url and (
+            tld in ("me", "dev", "io", "site", "page", "design", "codes", "studio")
+            or "portfolio" in host_part
+            or "personal" in host_part
+        ):
             portfolio_url = url_clean
         elif url_clean not in other_links and len(other_links) < 10:
             other_links.append(url_clean)

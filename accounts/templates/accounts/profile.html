@@ -62,7 +62,7 @@
   </div>
 
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-orange-50/60 p-4">
-    <div><h2 class="m-0 text-sm font-bold text-slate-900">Profile details from your resume</h2><p class="m-0 mt-1 text-xs text-slate-600">Review each suggestion before deciding which profile fields to update.</p></div>
+    <div><h2 class="m-0 text-sm font-bold text-slate-900">Profile details from your resume</h2><p class="m-0 mt-1 text-xs text-slate-600">Automatically extract and fill your profile details from your uploaded resume in one click.</p></div>
     {% if current_resume_filename %}<form method="post" action="{% url 'profile_resume_import' %}" class="m-0" onsubmit="const button=this.querySelector('button');button.disabled=true;button.textContent='Reading resume…';">{% csrf_token %}<button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600">Import from Resume</button></form>{% else %}<a href="#resume" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-orange-600">Upload a resume first</a>{% endif %}
   </div>
 

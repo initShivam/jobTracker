@@ -69,7 +69,7 @@ class EmailSyncService:
                 )
                 for ignored_proc in ignored_qs:
                     cls.reprocess_processed_email(ignored_proc, stats=stats)
-            message_ids_to_fetch = cls._discover_new_message_ids(
+            message_ids_to_fetch, discovery_truncated = cls._discover_new_message_ids_with_state(
                 client=client,
                 email_account=email_account,
                 max_messages=max_messages,
@@ -77,6 +77,7 @@ class EmailSyncService:
             )
 
             # Process discovered messages
+            had_fetch_error = False
             for msg_item in message_ids_to_fetch:
                 msg_id = msg_item.get("id")
                 if not msg_id:
@@ -93,6 +94,7 @@ class EmailSyncService:
                 try:
                     raw_msg = client.get_message(msg_id)
                 except Exception as fetch_err:
+                    had_fetch_error = True
                     logger.warning("Failed retrieving message %s: %s", msg_id, fetch_err)
                     continue
 
@@ -111,14 +113,23 @@ class EmailSyncService:
                         stats=stats,
                     )
 
-            # Update latest history cursor from profile
-            try:
-                prof = client.get_profile()
-                new_cursor = str(prof.get("historyId", ""))
-                if new_cursor:
-                    email_account.sync_cursor = new_cursor
-            except Exception as prof_err:
-                logger.debug("Could not fetch profile historyId: %s", prof_err)
+            # Only advance the incremental history cursor when the entire discovered batch
+            # was fetched without truncation or transient retrieval errors.
+            if not discovery_truncated and not had_fetch_error:
+                try:
+                    prof = client.get_profile()
+                    new_cursor = str(prof.get("historyId", ""))
+                    if new_cursor:
+                        email_account.sync_cursor = new_cursor
+                except Exception as prof_err:
+                    logger.debug("Could not fetch profile historyId: %s", prof_err)
+            else:
+                logger.info(
+                    "Holding sync cursor for account %s (truncated=%s, fetch_error=%s)",
+                    email_account.pk,
+                    discovery_truncated,
+                    had_fetch_error,
+                )
 
             email_account.last_synced_at = timezone.now()
             if stats.get("failed", 0) > 0 and stats["messages_processed"] == 0:
@@ -155,11 +166,18 @@ class EmailSyncService:
 
             return stats
 
-        except (TokenRevokedError, TokenError) as tok_err:
+        except TokenRevokedError as tok_err:
             email_account.is_active = False
             email_account.last_sync_status = "failed"
             email_account.last_sync_error = str(tok_err)
             email_account.save(update_fields=["is_active", "last_sync_status", "last_sync_error"])
+            return {"status": "failed", "error": str(tok_err)}
+
+        except TokenError as tok_err:
+            # Keep the account active for transient token refresh failures (e.g. network/5xx).
+            email_account.last_sync_status = "failed"
+            email_account.last_sync_error = str(tok_err)
+            email_account.save(update_fields=["last_sync_status", "last_sync_error"])
             return {"status": "failed", "error": str(tok_err)}
 
         except GmailRateLimitError as rate_err:
@@ -268,32 +286,81 @@ class EmailSyncService:
         lookback_days: int,
     ) -> List[Dict[str, str]]:
         """List relevant new message IDs using incremental history or bounded search query."""
+        messages, _ = cls._discover_new_message_ids_with_state(
+            client=client,
+            email_account=email_account,
+            max_messages=max_messages,
+            lookback_days=lookback_days,
+        )
+        return messages
+
+    @classmethod
+    def _discover_new_message_ids_with_state(
+        cls,
+        client: GmailClient,
+        email_account: EmailAccount,
+        max_messages: int,
+        lookback_days: int,
+    ) -> tuple[List[Dict[str, str]], bool]:
+        """Return (message_items, is_truncated) without advancing cursor past unseen mail."""
+        is_truncated = False
         # 1. Try incremental history if cursor exists
         if email_account.sync_cursor:
             try:
-                history_records, _, latest_cursor = client.list_history(
-                    start_history_id=email_account.sync_cursor,
-                    max_results=max_messages,
+                seen_ids = set()
+                added_messages: List[Dict[str, str]] = []
+                page_token = None
+                latest_cursor = None
+                pages_fetched = 0
+                max_history_pages = 10
+
+                while pages_fetched < max_history_pages:
+                    history_records, next_page, page_latest_cursor = client.list_history(
+                        start_history_id=email_account.sync_cursor,
+                        max_results=max(max_messages, 50),
+                        page_token=page_token,
+                    )
+                    pages_fetched += 1
+                    if page_latest_cursor:
+                        latest_cursor = page_latest_cursor
+                    for rec in history_records:
+                        for added in rec.get("messagesAdded", []):
+                            m = added.get("message")
+                            mid = m.get("id") if m else None
+                            if mid and mid not in seen_ids:
+                                seen_ids.add(mid)
+                                added_messages.append({"id": mid, "threadId": m.get("threadId", "")})
+                    if not next_page:
+                        break
+                    page_token = next_page
+                else:
+                    is_truncated = True
+
+                # Filter out already-ingested message IDs before applying max_messages so
+                # processed noise never blocks newer job emails behind the cursor.
+                existing_ids = set(
+                    ProcessedEmail.objects.filter(
+                        email_account=email_account,
+                        provider_message_id__in=[item["id"] for item in added_messages],
+                    ).values_list("provider_message_id", flat=True)
                 )
-                added_messages = []
-                for rec in history_records:
-                    for added in rec.get("messagesAdded", []):
-                        m = added.get("message")
-                        if m and m.get("id"):
-                            added_messages.append({"id": m["id"], "threadId": m.get("threadId", "")})
-                if latest_cursor:
+                unprocessed = [item for item in added_messages if item["id"] not in existing_ids]
+                if len(unprocessed) > max_messages:
+                    return unprocessed[:max_messages], True
+                if not is_truncated and latest_cursor:
                     email_account.sync_cursor = latest_cursor
-                return added_messages[:max_messages]
+                return unprocessed, is_truncated
             except GmailHistoryExpiredError:
                 logger.info("Gmail history cursor expired for account %s; performing bounded fallback.", email_account.pk)
                 email_account.sync_cursor = ""
+                is_truncated = False
 
         # 2. Bounded search query for initial sync or expired cursor
         cutoff_date = (timezone.now() - datetime.timedelta(days=lookback_days)).strftime("%Y/%m/%d")
         # Target job-related terms to avoid scanning irrelevant mail
         query = f"after:{cutoff_date} (application OR interview OR offer OR job OR applied OR recruiter OR career OR hiring)"
         messages, _, _ = client.list_messages(query=query, max_results=max_messages)
-        return messages
+        return messages, False
 
     @classmethod
     def _process_single_message(
@@ -522,14 +589,18 @@ class EmailSyncService:
             processed_email.processing_error = "Queued for user review: ambiguous application match"
             processed_email.save(update_fields=["processing_status", "processing_error", "event_type", "detected_company", "detected_role", "classification_confidence", "processed_at"])
 
-            EmailReviewItem.objects.create(
+            _, review_created = EmailReviewItem.objects.get_or_create(
                 user=user,
                 processed_email=processed_email,
-                candidate_application=matched_app,
-                review_reason="ambiguous_application_match",
-                extracted_data=extracted,
+                resolution_status="pending",
+                defaults={
+                    "candidate_application": matched_app,
+                    "review_reason": "ambiguous_application_match",
+                    "extracted_data": extracted,
+                },
             )
-            stats["reviews_queued"] += 1
+            if review_created:
+                stats["reviews_queued"] += 1
             return
 
         # Case C: Confirmed application event (new application or duplicate prevention)
@@ -629,11 +700,15 @@ class EmailSyncService:
         processed_email.processing_error = "Queued for user review: status update without matching application"
         processed_email.save(update_fields=["processing_status", "processing_error", "event_type", "detected_company", "detected_role", "classification_confidence", "processed_at"])
 
-        EmailReviewItem.objects.create(
+        _, review_created = EmailReviewItem.objects.get_or_create(
             user=user,
             processed_email=processed_email,
-            candidate_application=None,
-            review_reason="status_update_without_matching_application",
-            extracted_data=extracted,
+            resolution_status="pending",
+            defaults={
+                "candidate_application": None,
+                "review_reason": "status_update_without_matching_application",
+                "extracted_data": extracted,
+            },
         )
-        stats["reviews_queued"] += 1
+        if review_created:
+            stats["reviews_queued"] += 1

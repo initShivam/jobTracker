@@ -17,7 +17,13 @@ from .forms import RegisterForm, LoginForm, ProfileForm, ProfileResumeReviewForm
 from .models import Profile
 from .tokens import email_verification_token_generator
 from .emails import send_verification_email
-from applications.services.resume_profile_import import extract_profile_suggestions
+from applications.services.resume_profile_import import (
+    _valid_phone,
+    _valid_url,
+    extract_profile_suggestions,
+)
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from applications.services.resume_ai import ResumeAnalysisError
 from applications.services.resume_extractor import ResumeExtractionError
 
@@ -273,7 +279,7 @@ class ProfileView(LoginRequiredMixin, UpdateView):
 
 
 class ProfileResumeImportView(LoginRequiredMixin, View):
-    """Extract suggestions from only the signed-in user's existing resume."""
+    """Automatically extract and save details from the signed-in user's resume."""
 
     def get(self, request, *args, **kwargs):
         return redirect("profile")
@@ -308,17 +314,37 @@ class ProfileResumeImportView(LoginRequiredMixin, View):
                     c = latest_app_resume.content
                     personal = c.get("personal") or {}
                     name_parts = (personal.get("name") or "").strip().split()
+                    raw_email = (personal.get("email") or "").strip()
+                    try:
+                        validate_email(raw_email)
+                    except DjangoValidationError:
+                        raw_email = ""
+                    raw_other_links = personal.get("other_links") or []
+                    valid_other_links = []
+                    if isinstance(raw_other_links, list):
+                        for item in raw_other_links:
+                            if not isinstance(item, str):
+                                continue
+                            normalized_url = _valid_url(item)
+                            if normalized_url and normalized_url not in valid_other_links:
+                                valid_other_links.append(normalized_url)
+                            if len(valid_other_links) >= 10:
+                                break
                     suggestions = {
                         "first_name": name_parts[0][:150] if name_parts else "",
                         "last_name": " ".join(name_parts[1:])[:150] if len(name_parts) > 1 else "",
-                        "email": (personal.get("email") or "").strip(),
-                        "phone_number": (personal.get("phone") or "").strip(),
-                        "address": (personal.get("location") or "").strip()[:500],
-                        "headline": (latest_app_resume.target_role or personal.get("headline") or "").strip()[:200],
-                        "linkedin": (personal.get("linkedin") or personal.get("linkedin_url") or "").strip(),
-                        "github": (personal.get("github") or personal.get("github_url") or "").strip(),
-                        "portfolio": (personal.get("portfolio") or personal.get("portfolio_url") or personal.get("website") or "").strip(),
-                        "other_links": personal.get("other_links") or [],
+                        "email": raw_email,
+                        "phone_number": _valid_phone(personal.get("phone")),
+                        "address": " ".join((personal.get("location") or "").split())[:500],
+                        "headline": " ".join((latest_app_resume.target_role or personal.get("headline") or "").split())[:200],
+                        "linkedin": _valid_url(personal.get("linkedin") or personal.get("linkedin_url")),
+                        "github": _valid_url(personal.get("github") or personal.get("github_url")),
+                        "portfolio": _valid_url(
+                            personal.get("portfolio")
+                            or personal.get("portfolio_url")
+                            or personal.get("website")
+                        ),
+                        "other_links": valid_other_links,
                     }
                     if any(suggestions.values()):
                         resume_source_found = True
@@ -328,15 +354,119 @@ class ProfileResumeImportView(LoginRequiredMixin, View):
             return redirect("profile")
 
         if not any(suggestions.values()):
-            messages.info(request, "No supported profile details were found in your resume. You can still edit your profile manually.")
+            messages.info(
+                request,
+                "No supported profile details were found in your resume. You can still edit your profile manually.",
+            )
             return redirect("profile")
 
-        form = ProfileResumeReviewForm(user=request.user, profile=profile, suggestions=suggestions)
-        return render(request, "accounts/profile_resume_review.html", {
-            "form": form,
-            "review_rows": form.review_rows,
-            "profile": profile,
-        })
+        # Validate and apply all extracted fields automatically without manual review.
+        user_updates = []
+        profile_updates = []
+        updated_labels = []
+        skipped_email_conflict = False
+
+        first_name = (suggestions.get("first_name") or "").strip()[:150]
+        if first_name:
+            request.user.first_name = first_name
+            user_updates.append("first_name")
+            updated_labels.append("First name")
+
+        last_name = (suggestions.get("last_name") or "").strip()[:150]
+        if last_name:
+            request.user.last_name = last_name
+            user_updates.append("last_name")
+            updated_labels.append("Last name")
+
+        candidate_email = (suggestions.get("email") or "").strip().lower()
+        if candidate_email:
+            try:
+                validate_email(candidate_email)
+            except DjangoValidationError:
+                candidate_email = ""
+        if candidate_email:
+            if User.objects.filter(email__iexact=candidate_email).exclude(pk=request.user.pk).exists():
+                skipped_email_conflict = True
+            else:
+                if candidate_email != (request.user.email or "").strip().lower():
+                    profile.email_verified = False
+                    profile_updates.append("email_verified")
+                request.user.email = candidate_email
+                user_updates.append("email")
+                updated_labels.append("Email")
+
+        phone_number = _valid_phone(suggestions.get("phone_number"))
+        if phone_number:
+            profile.phone_number = phone_number[:15]
+            profile_updates.append("phone_number")
+            updated_labels.append("Phone number")
+
+        address = " ".join(str(suggestions.get("address") or "").split())[:500]
+        if address:
+            profile.address = address
+            profile_updates.append("address")
+            updated_labels.append("Location")
+
+        headline = " ".join(str(suggestions.get("headline") or "").split())[:200]
+        if headline:
+            profile.headline = headline
+            profile_updates.append("headline")
+            updated_labels.append("Headline")
+
+        for field_name, label in (
+            ("linkedin", "LinkedIn"),
+            ("github", "GitHub"),
+            ("portfolio", "Portfolio"),
+        ):
+            clean_url = _valid_url(suggestions.get(field_name))
+            if clean_url:
+                setattr(profile, field_name, clean_url[:200])
+                profile_updates.append(field_name)
+                updated_labels.append(label)
+
+        raw_links = suggestions.get("other_links") or []
+        if isinstance(raw_links, list):
+            clean_links = []
+            for item in raw_links:
+                if not isinstance(item, str):
+                    continue
+                normalized_url = _valid_url(item)
+                if normalized_url and normalized_url not in clean_links:
+                    clean_links.append(normalized_url)
+                if len(clean_links) >= 10:
+                    break
+            if clean_links:
+                profile.other_links = clean_links
+                profile_updates.append("other_links")
+                updated_labels.append("Other links")
+
+        if user_updates:
+            request.user.save(update_fields=user_updates)
+        if profile_updates:
+            profile.save(update_fields=list(dict.fromkeys(profile_updates + ["updated_at"])))
+
+        if updated_labels:
+            messages.success(
+                request,
+                f"Profile updated automatically from your resume: {', '.join(updated_labels)}.",
+            )
+            if skipped_email_conflict:
+                messages.warning(
+                    request,
+                    "Skipped updating email because the address in your resume is already used by another account.",
+                )
+        elif skipped_email_conflict:
+            messages.warning(
+                request,
+                "Skipped updating email because the address in your resume is already used by another account.",
+            )
+        else:
+            messages.info(
+                request,
+                "No supported profile details were found in your resume. You can still edit your profile manually.",
+            )
+
+        return redirect("profile")
 
 
 class ProfileResumeImportConfirmView(LoginRequiredMixin, View):

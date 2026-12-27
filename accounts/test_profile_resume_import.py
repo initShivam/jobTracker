@@ -39,18 +39,67 @@ class ProfileResumeImportTests(TestCase):
         }
 
     @patch("accounts.views.extract_profile_suggestions")
-    def test_import_reads_existing_resume_and_only_shows_review_before_saving(self, extract):
+    def test_import_automatically_saves_valid_resume_details_in_one_click(self, extract):
         extract.return_value = self.suggestions
-        response = self.client.post(self.import_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Existing City")
-        self.assertContains(response, "Bengaluru, India")
+        response = self.client.post(self.import_url, follow=True)
+        self.assertRedirects(response, reverse("profile"))
         extract.assert_called_once()
         self.user.refresh_from_db()
         self.profile.refresh_from_db()
-        self.assertEqual(self.user.first_name, "Existing")
+        self.assertEqual(self.user.first_name, "New")
+        self.assertEqual(self.user.last_name, "Candidate")
+        self.assertEqual(self.user.email, "new@example.com")
+        self.assertFalse(self.profile.email_verified)
+        self.assertEqual(self.profile.phone_number, "+15551234567")
+        self.assertEqual(self.profile.address, "Bengaluru, India")
+        self.assertEqual(self.profile.headline, "Backend Engineer")
+        self.assertEqual(self.profile.linkedin, "https://linkedin.com/in/candidate")
+        self.assertEqual(self.profile.github, "https://github.com/candidate")
+        self.assertEqual(self.profile.portfolio, "https://candidate.dev")
+        self.assertEqual(self.profile.other_links, ["https://example.dev/profile"])
+        self.assertContains(response, "Profile updated automatically from your resume")
+
+    @patch("accounts.views.extract_profile_suggestions")
+    def test_import_skips_colliding_email_and_invalid_urls_but_saves_other_fields(self, extract):
+        User.objects.create_user(username="existing-other", email="taken@example.com")
+        extract.return_value = {
+            **self.suggestions,
+            "email": "taken@example.com",
+            "linkedin": "javascript:alert(1)",
+            "other_links": ["file:///etc/passwd", "https://valid.dev"],
+        }
+        response = self.client.post(self.import_url, follow=True)
+        self.assertRedirects(response, reverse("profile"))
+        self.user.refresh_from_db()
+        self.profile.refresh_from_db()
         self.assertEqual(self.user.email, "existing@example.com")
-        self.assertEqual(self.profile.phone_number, "1112223333")
+        self.assertEqual(self.profile.linkedin, "")
+        self.assertEqual(self.profile.other_links, ["https://valid.dev"])
+        self.assertEqual(self.profile.phone_number, "+15551234567")
+        self.assertContains(response, "already used by another account")
+
+    def test_heuristic_parser_extracts_indian_phone_and_ignores_tech_extensions(self):
+        from applications.services.resume_ai import heuristic_parse_resume
+
+        txt = (
+            "Jane Doe\n"
+            "Full Stack Developer\n"
+            "jane.doe@gmail.com | +91 98765 43210 | Bengaluru, India\n"
+            "linkedin.com/in/janedoe | github.com/janedoe\n"
+            "https://janedoe.dev\n"
+            "Skills: Node.js, React.js, Next.js, Express.js, Python, Django\n"
+            "Projects\n"
+            "Portfolio.pdf\n"
+        )
+        parsed = heuristic_parse_resume(txt)
+        self.assertEqual(parsed.name, "Jane Doe")
+        self.assertEqual(parsed.email, "jane.doe@gmail.com")
+        self.assertEqual(parsed.phone, "+91 98765 43210")
+        self.assertEqual(parsed.location, "Bengaluru, India")
+        self.assertEqual(parsed.linkedin_url, "https://linkedin.com/in/janedoe")
+        self.assertEqual(parsed.github_url, "https://github.com/janedoe")
+        self.assertEqual(parsed.portfolio_url, "https://janedoe.dev")
+        self.assertEqual(parsed.other_links, [])
 
     def test_only_explicitly_accepted_fields_are_saved_and_existing_values_can_be_replaced(self):
         post = {"first_name": "New", "last_name": "Candidate", "email": "new@example.com",

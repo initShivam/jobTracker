@@ -337,3 +337,109 @@ class EmailSyncRobustnessTests(TestCase):
         self.assertEqual(stats["messages_processed"], 0)
         self.assertEqual(stats["applications_created"], 0)
         self.assertEqual(JobApplication.objects.filter(user=self.user, company="Oracle").count(), 0)
+
+    @patch("email_integration.services.email_sync.GmailClient")
+    def test_8_transient_token_error_keeps_account_active(self, mock_client_cls):
+        """Transient network/TokenError during refresh must not deactivate the Gmail connection."""
+        from email_integration.services.token_manager import TokenError
+
+        mock_client = MagicMock()
+        mock_client_cls.return_value = mock_client
+        mock_client.list_messages.side_effect = TokenError("Temporary network error")
+
+        result = EmailSyncService.sync_account(self.account)
+        self.assertEqual(result["status"], "failed")
+
+        self.account.refresh_from_db()
+        self.assertTrue(self.account.is_active)
+        self.assertEqual(self.account.last_sync_status, "failed")
+
+    @patch("email_integration.services.email_sync.GmailClient")
+    def test_9_truncated_history_sync_holds_cursor_until_all_processed(self, mock_client_cls):
+        """History sync must not advance sync_cursor past unprocessed messages beyond max_messages."""
+        mock_client = MagicMock()
+        mock_client_cls.return_value = mock_client
+        self.account.sync_cursor = "2000"
+        self.account.save(update_fields=["sync_cursor"])
+
+        history = [
+            {
+                "messagesAdded": [
+                    {"message": {"id": f"hist_msg_{i}", "threadId": f"th_{i}"}}
+                    for i in range(3)
+                ]
+            }
+        ]
+        mock_client.list_history.return_value = (history, None, "2099")
+        mock_client.get_profile.return_value = {"historyId": "2099"}
+        mock_client.get_message.side_effect = lambda mid: self._make_gmail_message(
+            msg_id=mid,
+            thread_id=f"th_{mid}",
+            subject="Newsletter weekly digest",
+            body="Unsubscribe from these marketing emails",
+        )
+
+        # First run capped at max_messages=2 leaves 1 unprocessed message -> cursor must NOT advance
+        stats1 = EmailSyncService.sync_account(self.account, max_messages=2)
+        self.assertEqual(stats1["messages_processed"], 2)
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.sync_cursor, "2000")
+
+        # Second run processes the remaining 1 message -> cursor now advances to 2099
+        stats2 = EmailSyncService.sync_account(self.account, max_messages=2)
+        self.assertEqual(stats2["messages_processed"], 1)
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.sync_cursor, "2099")
+
+    @patch("email_integration.services.email_sync.GmailClient")
+    def test_10_reprocess_does_not_duplicate_pending_review_items(self, mock_client_cls):
+        """Reprocessing an email that requires review must not create duplicate pending EmailReviewItems."""
+        from email_integration.models import EmailReviewItem
+
+        mock_client = MagicMock()
+        mock_client_cls.return_value = mock_client
+        mock_client.get_message.side_effect = Exception("offline")
+
+        proc = ProcessedEmail.objects.create(
+            email_account=self.account,
+            provider_message_id="msg_review_dup",
+            subject="Invitation to interview at MysteryCorp",
+            snippet="We would like to invite you to an interview.",
+            processing_status="failed",
+        )
+
+        EmailSyncService.reprocess_processed_email(proc)
+        EmailSyncService.reprocess_processed_email(proc)
+        self.assertEqual(
+            EmailReviewItem.objects.filter(
+                user=self.user,
+                processed_email=proc,
+                resolution_status="pending",
+            ).count(),
+            1,
+        )
+
+    def test_11_dashboard_review_inputs_render_empty_string_for_none(self):
+        """Review Queue hidden inputs must render '' instead of literal 'None'."""
+        from django.urls import reverse
+        from email_integration.models import EmailReviewItem
+
+        proc = ProcessedEmail.objects.create(
+            email_account=self.account,
+            provider_message_id="msg_none_input",
+            subject="Interview invitation",
+            processing_status="review_required",
+        )
+        EmailReviewItem.objects.create(
+            user=self.user,
+            processed_email=proc,
+            review_reason="status_update_without_matching_application",
+            extracted_data={"company_name": None, "job_role": None},
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("email_integration:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="company_name" value=""')
+        self.assertContains(response, 'name="job_role" value=""')
+        self.assertNotContains(response, 'name="company_name" value="None"')
+
