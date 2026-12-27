@@ -230,9 +230,15 @@ class BrevoEmailBackendTests(TestCase):
         self.assertRedirects(response, reverse("email_verification_sent"))
 
         user = User.objects.get(username="brevouser")
-        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_active)
         self.assertFalse(user.profile.email_verified)
         self.assertEqual(mock_post.call_count, 1)
+
+        login_response = client.post(
+            reverse("login"),
+            {"username": "brevouser", "password": "SecurePassword123!"},
+        )
+        self.assertFalse(login_response.wsgi_request.user.is_authenticated)
 
         payload = mock_post.call_args.kwargs["json"]
         self.assertIn("https://jobs.example.com/accounts/verify-email/", payload["htmlContent"])
@@ -252,6 +258,7 @@ class BrevoEmailBackendTests(TestCase):
         verified_response = client.get(verification_path)
         self.assertRedirects(verified_response, reverse("dashboard"))
         user.refresh_from_db()
+        self.assertTrue(user.is_active)
         self.assertTrue(user.profile.email_verified)
 
     @patch(

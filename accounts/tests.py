@@ -173,7 +173,7 @@ class EmailVerificationFlowTest(TestCase):
     def setUp(self):
         self.client = Client()
 
-    def test_registration_sends_verification_and_allows_login_before_verifying(self):
+    def test_registration_requires_email_verification_before_login(self):
         response = self.client.post(
             reverse("register"),
             {
@@ -188,7 +188,7 @@ class EmailVerificationFlowTest(TestCase):
         self.assertRedirects(response, reverse("email_verification_sent"))
 
         user = User.objects.get(username="alicesmith")
-        self.assertTrue(user.is_active)
+        self.assertFalse(user.is_active)
         self.assertFalse(user.profile.email_verified)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
@@ -199,7 +199,44 @@ class EmailVerificationFlowTest(TestCase):
             {"username": "alicesmith", "password": "SecurePass123!@"},
             follow=True,
         )
-        self.assertTrue(login_response.wsgi_request.user.is_authenticated)
+        self.assertFalse(login_response.wsgi_request.user.is_authenticated)
+
+        verification_url = next(
+            line.strip() for line in mail.outbox[0].body.splitlines()
+            if "/accounts/verify-email/" in line
+        )
+        verify_response = self.client.get(verification_url, follow=True)
+        self.assertRedirects(verify_response, reverse("dashboard"))
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+        self.assertTrue(user.profile.email_verified)
+        self.assertTrue(verify_response.wsgi_request.user.is_authenticated)
+
+    @patch("accounts.views.send_verification_email", return_value=False)
+    def test_registration_stays_inactive_when_verification_email_fails(self, mock_send):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "first_name": "Failed",
+                "last_name": "Mail",
+                "username": "failedmail",
+                "email": "failedmail@example.com",
+                "password1": "SecurePass123!@",
+                "password2": "SecurePass123!@",
+            },
+        )
+        self.assertRedirects(response, reverse("email_verification_sent"))
+        mock_send.assert_called_once()
+
+        user = User.objects.get(username="failedmail")
+        self.assertFalse(user.is_active)
+        self.assertFalse(user.profile.email_verified)
+
+        login_response = self.client.post(
+            reverse("login"),
+            {"username": "failedmail", "password": "SecurePass123!@"},
+        )
+        self.assertFalse(login_response.wsgi_request.user.is_authenticated)
 
     @override_settings(
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",

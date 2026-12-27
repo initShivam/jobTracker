@@ -42,19 +42,19 @@ class RegisterView(CreateView):
 
     def form_valid(self, form):
         user = form.save(commit=False)
-        user.is_active = True
+        user.is_active = False
         user.save()
         sent = send_verification_email(self.request, user)
         self.request.session["verification_email"] = user.email
         if sent:
             messages.success(
                 self.request,
-                "Verification email sent. You can sign in now, even before verifying your email.",
+                "Verification email sent. Please verify your email address before signing in.",
             )
         else:
             messages.warning(
                 self.request,
-                "Account created. Verification email could not be sent; you can sign in now and retry verification later.",
+                "Account created, but the verification email could not be sent right now. Please request a new verification link before signing in.",
             )
         return redirect(self.success_url)
 
@@ -138,7 +138,7 @@ class ResendVerificationEmailView(View):
                 if sent:
                     messages.success(
                         request,
-                        f"A verification link has been sent to {user.email}. You can sign in without verifying your email."
+                        f"A verification link has been sent to {user.email}. Please verify your email address before signing in."
                     )
                 else:
                     messages.warning(
