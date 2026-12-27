@@ -281,22 +281,28 @@ function refreshIntelligence(companyId) {
   icon.classList.add('animate-spin');
   text.innerText = 'Queuing Research...';
 
-  fetch(`/api/companies/${companyId}/refresh/`, {
+  fetch(`/api/companies/${encodeURIComponent(companyId)}/refresh/`, {
     method: 'POST',
     headers: {
       'X-CSRFToken': '{{ csrf_token }}',
       'Content-Type': 'application/json',
     }
   })
-  .then(res => res.json())
+  .then(async res => {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Server error (${res.status})`);
+    }
+    return data;
+  })
   .then(data => {
-    text.innerText = 'Research Queued!';
+    text.innerText = 'Research Complete!';
     setTimeout(() => {
       window.location.reload();
-    }, 1500);
+    }, 1000);
   })
   .catch(err => {
-    alert('Failed to refresh company intelligence: ' + err);
+    alert('Failed to refresh company intelligence: ' + (err.message || err));
     btn.disabled = false;
     icon.classList.remove('animate-spin');
     text.innerText = 'Research / Refresh';

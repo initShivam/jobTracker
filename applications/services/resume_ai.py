@@ -642,9 +642,15 @@ def generate_narrative(
     suggestions = [f"Highlight verifiable evidence for {s}." for s in missing[:4]]
     if not suggestions:
         suggestions = ["Ensure your resume highlights relevant achievements and project outcomes."]
+    score = deterministic_match.get("score")
+    verdict = (
+        f"Deterministic matching score: {score:.0f}% based on evidenced qualifications."
+        if score is not None
+        else "Insufficient information to compute a deterministic matching score."
+    )
     return AnalysisNarrative(
         improvement_suggestions=suggestions,
-        final_verdict=f"Deterministic matching score: {deterministic_match.get('score', 0):.0f}% based on evidenced qualifications."
+        final_verdict=verdict,
     )
 
 

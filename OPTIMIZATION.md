@@ -116,9 +116,9 @@ DB_SSLMODE=require  # Always use SSL for production
 
 **Email**:
 ```bash
-EMAIL_HOST_USER=<your-email@gmail.com>
-EMAIL_HOST_PASSWORD=<gmail-app-password>
-EMAIL_TIMEOUT=10
+RESEND_API_KEY=<resend-api-key>
+DEFAULT_FROM_EMAIL="Nexaris <verify@your-verified-domain.com>"
+PUBLIC_BASE_URL=https://your-app.onrender.com
 ```
 
 **Optional (for file storage)**:

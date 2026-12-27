@@ -36,6 +36,8 @@ BLOCKED_EXPLICIT_IPS = {
     "100.100.100.200",   # Alibaba cloud metadata
     "fd00:ec2::254",     # AWS IPv6 metadata
 }
+# Carrier-grade NAT / shared address space (RFC 6598), commonly used by cloud/VPN internals
+CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 
 # Maximum bytes to read from external HTTP responses (1 MB default)
 DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024
@@ -55,6 +57,16 @@ def is_ip_allowed(ip_str: str) -> bool:
     try:
         ip_obj = ipaddress.ip_address(ip_str)
     except ValueError:
+        return False
+
+    # Unwrap IPv4-mapped IPv6 addresses (e.g. ::ffff:127.0.0.1) before checks
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        ip_obj = ip_obj.ipv4_mapped
+
+    if str(ip_obj) in BLOCKED_EXPLICIT_IPS:
+        return False
+
+    if isinstance(ip_obj, ipaddress.IPv4Address) and ip_obj in CGNAT_NETWORK:
         return False
 
     # Block private, loopback, link-local, multicast, reserved, unspecified
@@ -213,86 +225,93 @@ def safe_fetch_url(
     if headers:
         req_headers.update(headers)
 
-    session = requests.Session()
-    # Disable automatic redirect following in requests so we can re-verify each target
-    session.max_redirects = 0
-    adapter = SSRFAdapter()
-    session.mount("http://", adapter)
-    session.mount("https://", adapter)
+    with requests.Session() as session:
+        # Disable automatic redirect following in requests so we can re-verify each target
+        session.max_redirects = 0
+        adapter = SSRFAdapter()
+        session.mount("http://", adapter)
+        session.mount("https://", adapter)
+        origin = (urlparse(current_url).scheme.lower(), (urlparse(current_url).hostname or "").lower(), urlparse(current_url).port)
 
-    while True:
-        parsed = urlparse(current_url)
-        if parsed.scheme.lower() not in ("http", "https"):
-            raise SSRFSecurityError(f"Unsupported protocol scheme '{parsed.scheme}'. Only HTTP and HTTPS are allowed.")
+        while True:
+            parsed = urlparse(current_url)
+            if parsed.scheme.lower() not in ("http", "https"):
+                raise SSRFSecurityError(f"Unsupported protocol scheme '{parsed.scheme}'. Only HTTP and HTTPS are allowed.")
 
-        if not parsed.hostname:
-            raise SSRFSecurityError(f"Malformed URL without hostname: {current_url}")
+            if not parsed.hostname:
+                raise SSRFSecurityError(f"Malformed URL without hostname: {current_url}")
 
-        # Re-check hostname on initial URL and on EVERY redirect hop
-        validate_hostname_safe(parsed.hostname)
+            # Re-check hostname on initial URL and on EVERY redirect hop
+            validate_hostname_safe(parsed.hostname)
 
-        try:
-            resp = session.get(
-                current_url,
-                headers=req_headers,
-                timeout=timeout,
-                stream=True,
-                allow_redirects=False,
+            hop_origin = (parsed.scheme.lower(), parsed.hostname.lower(), parsed.port)
+            hop_headers = dict(req_headers)
+            if hop_origin != origin:
+                for sensitive_header in list(hop_headers.keys()):
+                    if sensitive_header.lower() in {"authorization", "proxy-authorization", "cookie"}:
+                        hop_headers.pop(sensitive_header, None)
+
+            try:
+                resp = session.get(
+                    current_url,
+                    headers=hop_headers,
+                    timeout=timeout,
+                    stream=True,
+                    allow_redirects=False,
+                )
+            except SSRFSecurityError:
+                raise
+            except requests.RequestException as exc:
+                # If the underlying cause was an SSRFSecurityError, re-raise it directly
+                cur = exc
+                while cur:
+                    if isinstance(cur, SSRFSecurityError):
+                        raise cur
+                    cur = getattr(cur, "__cause__", None) or getattr(cur, "__context__", None)
+                raise SSRFSecurityError(f"HTTP transport failure for {current_url}: {exc}") from exc
+
+            # Handle redirects manually
+            if resp.is_redirect or resp.status_code in (301, 302, 303, 307, 308):
+                redirects_followed += 1
+                if redirects_followed > max_redirects:
+                    resp.close()
+                    raise SSRFSecurityError(f"Too many redirects (exceeded limit of {max_redirects})")
+
+                location = resp.headers.get("Location")
+                if not location:
+                    resp.close()
+                    break  # Redirect without Location header, stop
+
+                resp.close()
+                # Handle relative redirect locations
+                current_url = requests.compat.urljoin(current_url, location)
+                continue
+
+            # Terminal response reached, read bounded content
+            chunks: list[bytes] = []
+            total_read = 0
+            try:
+                for chunk in resp.iter_content(chunk_size=16384):
+                    if not chunk:
+                        continue
+                    chunks.append(chunk)
+                    total_read += len(chunk)
+                    if total_read >= max_bytes:
+                        break
+            finally:
+                resp.close()
+
+            raw_bytes = b"".join(chunks)
+            encoding = resp.encoding or "utf-8"
+            try:
+                decoded_text = raw_bytes.decode(encoding, errors="replace").replace("\x00", "")
+            except Exception:
+                decoded_text = raw_bytes.decode("utf-8", errors="replace").replace("\x00", "")
+
+            return SafeFetchResponse(
+                status_code=resp.status_code,
+                content=raw_bytes,
+                text=decoded_text,
+                final_url=current_url,
+                content_type=resp.headers.get("Content-Type", ""),
             )
-        except SSRFSecurityError:
-            raise
-        except requests.RequestException as exc:
-            # If the underlying cause was an SSRFSecurityError, re-raise it directly
-            cur = exc
-            while cur:
-                if isinstance(cur, SSRFSecurityError):
-                    raise cur
-                cur = getattr(cur, "__cause__", None) or getattr(cur, "__context__", None)
-            raise SSRFSecurityError(f"HTTP transport failure for {current_url}: {exc}") from exc
-
-
-        # Handle redirects manually
-        if resp.is_redirect or resp.status_code in (301, 302, 303, 307, 308):
-            redirects_followed += 1
-            if redirects_followed > max_redirects:
-                resp.close()
-                raise SSRFSecurityError(f"Too many redirects (exceeded limit of {max_redirects})")
-
-            location = resp.headers.get("Location")
-            if not location:
-                resp.close()
-                break  # Redirect without Location header, stop
-
-            resp.close()
-            # Handle relative redirect locations
-            current_url = requests.compat.urljoin(current_url, location)
-            continue
-
-        # Terminal response reached, read bounded content
-        chunks: list[bytes] = []
-        total_read = 0
-        try:
-            for chunk in resp.iter_content(chunk_size=16384):
-                if not chunk:
-                    continue
-                chunks.append(chunk)
-                total_read += len(chunk)
-                if total_read >= max_bytes:
-                    break
-        finally:
-            resp.close()
-
-        raw_bytes = b"".join(chunks)
-        encoding = resp.encoding or "utf-8"
-        try:
-            decoded_text = raw_bytes.decode(encoding, errors="replace").replace("\x00", "")
-        except Exception:
-            decoded_text = raw_bytes.decode("utf-8", errors="replace").replace("\x00", "")
-
-        return SafeFetchResponse(
-            status_code=resp.status_code,
-            content=raw_bytes,
-            text=decoded_text,
-            final_url=current_url,
-            content_type=resp.headers.get("Content-Type", ""),
-        )

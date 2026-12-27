@@ -12,6 +12,7 @@ from .views import (
     ProfileResumeImportView,
     ProfileResumeImportConfirmView,
     UserPasswordChangeView,
+    DeleteAccountView,
 )
 from django.contrib.auth.views import (
     PasswordResetView,
@@ -37,6 +38,7 @@ urlpatterns = [
         name="profile_resume_download",
     ),
     path("password-change/", UserPasswordChangeView.as_view(), name="password_change"),
+    path("profile/delete/", DeleteAccountView.as_view(), name="delete_account"),
     path(
     "password-reset/",
     PasswordResetView.as_view(

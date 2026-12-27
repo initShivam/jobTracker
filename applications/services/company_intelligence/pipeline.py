@@ -108,18 +108,6 @@ def _enrich_company_facts(company: Company) -> None:
             },
         )
 
-    """Identify or create a canonical Company record from a JobPosting."""
-    raw_name = (posting.company_name or "").strip()
-    if raw_name:
-        existing = Company.objects.filter(name__iexact=raw_name).first()
-        if existing:
-            return existing
-
-    domain = normalize_domain(posting.canonical_url or posting.original_url or "")
-    is_aggregator = any(
-        domain == agg or domain.endswith("." + agg)
-        for agg in JOB_AGGREGATOR_DOMAINS
-    )
 
 def get_or_create_company_from_job(posting: Any) -> Company:
     """Identify or create a canonical Company record from a JobPosting."""

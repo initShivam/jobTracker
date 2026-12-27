@@ -3,11 +3,26 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from .email_classifier import EVENT_TYPES, RuleBasedClassifier
 from .email_normalizer import NormalizedEmail
 from .status_mapper import StatusMapper
 
 logger = logging.getLogger(__name__)
+_HTTP_URL_VALIDATOR = URLValidator(schemes=["http", "https"])
+
+
+def _safe_http_url(raw_url: Any) -> Optional[str]:
+    """Accept only valid http/https URLs; reject javascript:, data:, etc."""
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    candidate = raw_url.strip()[:1000]
+    try:
+        _HTTP_URL_VALIDATOR(candidate)
+    except ValidationError:
+        return None
+    return candidate
 
 SYSTEM_PROMPT = """You are a specialized email parsing system for a personal job application tracker.
 Your job is to analyze an incoming email and extract structured factual information about the job application.
@@ -132,8 +147,8 @@ class JobDataExtractor:
         is_job_related = bool(data.get("is_job_related", False))
         is_application_event = bool(data.get("is_application_event", False))
 
-        # Job alerts and marketing must never be marked as application events
-        if event_type in ("JOB_ALERT", "MARKETING", "UNKNOWN"):
+        # Job alerts, marketing, and unrelated notifications must never be marked as application events
+        if event_type in ("JOB_ALERT", "MARKETING", "UNRELATED_NOTIFICATION", "UNKNOWN"):
             is_application_event = False
 
         company_name = data.get("company_name")
@@ -184,7 +199,7 @@ class JobDataExtractor:
             "source_platform": source_platform or "Other",
             "application_date": app_date or (email.received_at.strftime("%Y-%m-%d") if email.received_at else None),
             "job_location": (data.get("job_location") or "")[:255],
-            "job_url": ((data.get("job_url") or "").strip()[:1000] or None),
+            "job_url": _safe_http_url(data.get("job_url")),
             "recruiter_name": (data.get("recruiter_name") or "")[:255],
             "interview_date": interview_date,
             "interview_time": (data.get("interview_time") or "")[:20],
@@ -407,7 +422,7 @@ class JobDataExtractor:
             "source_platform": source_platform,
             "application_date": email.received_at.strftime("%Y-%m-%d") if email.received_at else None,
             "job_location": "",
-            "job_url": (job_url.strip()[:1000] if job_url else None),
+            "job_url": _safe_http_url(job_url),
             "recruiter_name": (email.sender_name[:255] if is_app and email.sender_name else ""),
             "interview_date": None,
             "interview_time": "",

@@ -20,6 +20,16 @@
   .form-control-styled:hover {
     border-color: var(--theme-accent, #FF8A00) !important;
   }
+  #deleteAccountDialog::backdrop {
+    background-color: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+  }
+  #deleteAccountDialog {
+    background-color: var(--theme-panel, #ffffff);
+    color: var(--theme-primary, #171717);
+    border: 1px solid var(--theme-border, #e5e7eb);
+    padding: 0;
+  }
 </style>
 {% endblock %}
 
@@ -540,11 +550,74 @@
 
       </form>
 
+      <!-- Danger Zone: Delete Account -->
+      <div class="bg-white rounded-2xl p-6 sm:p-8 border border-rose-200 shadow-card">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-200 shrink-0">
+              <span class="material-symbols-outlined text-[22px]">delete_forever</span>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900 m-0">Delete Account</h3>
+              <p class="text-xs text-slate-500 mt-1 m-0">
+                Permanently delete your account, profile, applications, resumes, analyses, and connected email data. This action cannot be undone.
+              </p>
+            </div>
+          </div>
+          <button type="button"
+                  id="openDeleteAccountBtn"
+                  class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold border-0 cursor-pointer shrink-0 transition-colors">
+            <span class="material-symbols-outlined text-[18px]">delete</span>
+            <span>Delete Account</span>
+          </button>
+        </div>
+      </div>
+
     </div>
 
   </div>
 
 </div>
+
+<!-- Delete Account Confirmation Modal -->
+<dialog id="deleteAccountDialog"
+        aria-labelledby="deleteAccountDialogTitle"
+        aria-describedby="deleteAccountDialogDesc"
+        class="rounded-2xl max-w-md w-[calc(100%-2rem)] overflow-hidden">
+  <div class="p-6 space-y-5">
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-200 shrink-0">
+        <span class="material-symbols-outlined text-[22px]">warning</span>
+      </div>
+      <div>
+        <h2 id="deleteAccountDialogTitle" class="text-lg font-bold m-0">Delete your account?</h2>
+        <p id="deleteAccountDialogDesc" class="text-sm text-slate-500 mt-1.5 m-0">
+          Do you actually want to delete your account? Your profile and all associated data will be permanently removed from our database.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+      <button type="button"
+              id="cancelDeleteAccountBtn"
+              autofocus
+              class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold border border-slate-200 cursor-pointer transition-colors">
+        No
+      </button>
+      <form method="post"
+            action="{% url 'delete_account' %}"
+            id="deleteAccountForm"
+            class="m-0">
+        {% csrf_token %}
+        <button type="submit"
+                id="confirmDeleteAccountBtn"
+                class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold border-0 cursor-pointer transition-colors">
+          Yes, Delete Account
+        </button>
+      </form>
+    </div>
+  </div>
+</dialog>
 
 <!-- Interactive Avatar & Counter Scripts -->
 <script>
@@ -578,6 +651,45 @@
     const bio = document.getElementById('profileBio');
     if (bio) {
       updateCharCount(bio);
+    }
+
+    const deleteDialog = document.getElementById('deleteAccountDialog');
+    const openDeleteBtn = document.getElementById('openDeleteAccountBtn');
+    const cancelDeleteBtn = document.getElementById('cancelDeleteAccountBtn');
+    const deleteForm = document.getElementById('deleteAccountForm');
+    const confirmDeleteBtn = document.getElementById('confirmDeleteAccountBtn');
+
+    if (deleteDialog && openDeleteBtn) {
+      openDeleteBtn.addEventListener('click', function() {
+        if (typeof deleteDialog.showModal === 'function') {
+          deleteDialog.showModal();
+        } else {
+          deleteDialog.setAttribute('open', '');
+        }
+      });
+
+      if (cancelDeleteBtn) {
+        cancelDeleteBtn.addEventListener('click', function() {
+          if (typeof deleteDialog.close === 'function') {
+            deleteDialog.close();
+          } else {
+            deleteDialog.removeAttribute('open');
+          }
+        });
+      }
+
+      deleteDialog.addEventListener('click', function(event) {
+        if (event.target === deleteDialog && typeof deleteDialog.close === 'function') {
+          deleteDialog.close();
+        }
+      });
+    }
+
+    if (deleteForm && confirmDeleteBtn) {
+      deleteForm.addEventListener('submit', function() {
+        confirmDeleteBtn.disabled = true;
+        confirmDeleteBtn.textContent = 'Deleting...';
+      });
     }
   });
 </script>

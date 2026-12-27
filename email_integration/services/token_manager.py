@@ -40,8 +40,11 @@ def get_encryption_key() -> bytes:
             derived_32 = hashlib.sha256(configured_key + b"::email_token_salt").digest()
             return base64.urlsafe_b64encode(derived_32)
 
-    # Derive deterministically using SHA-256 HKDF/PBKDF or hash from SECRET_KEY
-    secret = (getattr(settings, "SECRET_KEY", "fallback-secret") + "::email_token_salt").encode("utf-8")
+    # Derive deterministically using SHA-256 from SECRET_KEY
+    secret_key = getattr(settings, "SECRET_KEY", None)
+    if not secret_key:
+        raise TokenError("SECRET_KEY is not configured; cannot derive token encryption key.")
+    secret = (secret_key + "::email_token_salt").encode("utf-8")
     derived_32 = hashlib.sha256(secret).digest()
     return base64.urlsafe_b64encode(derived_32)
 

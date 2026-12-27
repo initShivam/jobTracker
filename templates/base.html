@@ -400,9 +400,9 @@
       }
     }
 
-    // User Data Isolation: Ensure private client-side caches and session states are cleared on logout
+    // User Data Isolation: Ensure private client-side caches and session states are cleared on logout or account deletion
     document.addEventListener('submit', function(e) {
-      if (e.target && e.target.action && e.target.action.includes('logout')) {
+      if (e.target && e.target.action && (e.target.action.includes('logout') || e.target.action.includes('profile/delete'))) {
         try {
           sessionStorage.clear();
           const theme = localStorage.getItem('theme-preference');

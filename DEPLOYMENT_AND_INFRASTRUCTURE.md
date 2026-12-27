@@ -123,18 +123,12 @@ Every sensitive credential, API key, and environment-specific URL is externalize
 | `GOOGLE_CLIENT_SECRET` | **Yes**| `GOCSPX-abc123...` | Google Cloud OAuth 2.0 Client Secret |
 | `GOOGLE_OAUTH_REDIRECT_URI` | **Yes** | `https://jobtracker-xxeh.onrender.com/integrations/gmail/callback/` | Exact registered Google OAuth redirect callback |
 | `EMAIL_TOKEN_ENCRYPTION_KEY` | **Yes** | `y_7F1kG9xV...` (32 url-safe base64 bytes) | Fernet symmetric key for encrypting refresh tokens |
-| `EMAIL_BACKEND` | **Yes** | `django.core.mail.backends.smtp.EmailBackend` | Sends registration and verification emails through SMTP |
-| `EMAIL_HOST` | **Yes** | `smtp.gmail.com` | SMTP server hostname |
-| `EMAIL_PORT` | **Yes** | `587` | SMTP server port |
-| `EMAIL_USE_TLS` | **Yes** | `True` | Enables STARTTLS for port 587 |
-| `EMAIL_HOST_USER` | **Yes** | `your-account@gmail.com` | Authenticated SMTP sender account |
-| `EMAIL_HOST_PASSWORD` | **Yes** | Gmail app password | SMTP credential; use a provider-issued app password, not the normal account password |
-| `DEFAULT_FROM_EMAIL` | **Yes** | Same as `EMAIL_HOST_USER` | Sender address accepted by the SMTP account |
-| `EMAIL_TIMEOUT` | No | `10` | SMTP connection timeout in seconds |
+| `RESEND_API_KEY` | **Yes** | `re_...` | Resend API key; stored only in Render environment variables |
+| `DEFAULT_FROM_EMAIL` | **Yes** | `Nexaris <verify@your-domain.example>` | Sender address on a domain verified in Resend |
 | `PUBLIC_BASE_URL` | **Yes** | `https://jobtracker-xxeh.onrender.com` | Public HTTPS origin used in verification links |
 | `ADZUNA_APP_ID` | No | `a1b2c3d4` | Credentials for public Adzuna job search API |
 
-**Render Free plan limitation:** Free web services cannot make outbound SMTP connections on ports 25, 465, or 587. Gmail SMTP on port 587 will time out on that plan even when local authentication succeeds and all secrets are correct. Use a paid Render instance to retain SMTP, or configure an email provider's HTTPS API (port 443) for a Free instance. See [Render's SMTP policy](https://render.com/articles/can-i-send-email-over-smtp-from-render).
+Email is sent through the Resend API over HTTPS (port 443), so it works with Render Free's outbound SMTP restrictions. Do not configure or use SMTP variables for application mail. Resend requires an API key and a sender domain verified in its dashboard; see [Resend's Python guide](https://resend.com/docs/send-with-python).
 | `ADZUNA_APP_KEY` | No | `9876543210abcdef` | Secret for Adzuna job search API |
 | `JOOBLE_API_KEY` | No | `abc-123-def` | Credentials for Jooble XML/JSON job search API |
 

@@ -313,9 +313,9 @@ class EmailSyncService:
         with transaction.atomic():
             processed_email, created = ProcessedEmail.objects.get_or_create(
                 email_account=email_account,
-                provider_message_id=msg_id,
+                provider_message_id=str(msg_id)[:255],
                 defaults={
-                    "provider_thread_id": normalized.thread_id,
+                    "provider_thread_id": str(normalized.thread_id or "")[:255],
                     "received_at": normalized.received_at,
                     "sender": normalized.sender[:500],
                     "subject": normalized.subject,
@@ -496,15 +496,19 @@ class EmailSyncService:
 
             matched_app.save()
 
-            JobApplicationEmailEvent.objects.create(
+            if not JobApplicationEmailEvent.objects.filter(
                 application=matched_app,
                 processed_email=processed_email,
-                event_type=event_type,
-                detected_status=target_status or "",
-                event_timestamp=normalized.received_at or timezone.now(),
-                confidence=extracted.get("confidence", 0.8),
-                evidence_summary=evidence_text[:1000],
-            )
+            ).exists():
+                JobApplicationEmailEvent.objects.create(
+                    application=matched_app,
+                    processed_email=processed_email,
+                    event_type=event_type,
+                    detected_status=target_status or "",
+                    event_timestamp=normalized.received_at or timezone.now(),
+                    confidence=extracted.get("confidence", 0.8),
+                    evidence_summary=evidence_text[:1000],
+                )
 
             processed_email.processing_status = "processed"
             processed_email.processing_error = ""
@@ -558,15 +562,19 @@ class EmailSyncService:
                     existing_app.last_email_update_at = timezone.now()
                 existing_app.save()
 
-                JobApplicationEmailEvent.objects.create(
+                if not JobApplicationEmailEvent.objects.filter(
                     application=existing_app,
                     processed_email=processed_email,
-                    event_type=event_type,
-                    detected_status="Applied",
-                    event_timestamp=normalized.received_at or timezone.now(),
-                    confidence=extracted.get("confidence", 0.9),
-                    evidence_summary=evidence_text[:1000],
-                )
+                ).exists():
+                    JobApplicationEmailEvent.objects.create(
+                        application=existing_app,
+                        processed_email=processed_email,
+                        event_type=event_type,
+                        detected_status="Applied",
+                        event_timestamp=normalized.received_at or timezone.now(),
+                        confidence=extracted.get("confidence", 0.9),
+                        evidence_summary=evidence_text[:1000],
+                    )
                 processed_email.processing_status = "processed"
                 processed_email.processing_error = ""
                 processed_email.save(update_fields=["processing_status", "processing_error", "event_type", "detected_company", "detected_role", "classification_confidence", "processed_at"])

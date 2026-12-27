@@ -156,8 +156,14 @@ def resume_ai_suggest_view(request, pk):
         return HttpResponseNotAllowed(["POST"])
     resume = get_object_or_404(Resume, pk=pk, user=request.user)
     try:
+        if len(request.body or b"") > 120000:
+            return JsonResponse({"error": "The resume details are invalid or too large."}, status=400)
         payload = json.loads(request.body or "{}")
+        if not isinstance(payload, dict):
+            return JsonResponse({"error": "Send a valid JSON object."}, status=400)
         section = payload.get("section", "summary")
+        if not isinstance(section, str):
+            return JsonResponse({"error": "Choose a supported resume section to improve."}, status=400)
         facts = payload.get("facts", resume.content)
         if not isinstance(facts, dict) or len(json.dumps(facts)) > 100000:
             return JsonResponse({"error": "The resume details are invalid or too large."}, status=400)
@@ -452,9 +458,9 @@ def resume_download_view(request, pk):
     response = FileResponse(
         resume_file,
         as_attachment=True,
+        filename=filename,
         content_type="application/octet-stream",
     )
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
     return response
 
 
@@ -583,7 +589,10 @@ class ResumeAnalysisSubmitView(LoginRequiredMixin, FormView):
                 activity_type="resume_analysis",
                 action="analysis_completed",
                 description=f"Generated ATS analysis (score: {analysis.match_score}%)",
-                metadata={"analysis_id": analysis.pk, "score": analysis.match_score},
+                metadata={
+                    "analysis_id": analysis.pk,
+                    "score": float(analysis.match_score) if analysis.match_score is not None else None,
+                },
             )
         except Exception:
             # Result materialization is part of the analysis operation.  If a

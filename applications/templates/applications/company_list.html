@@ -477,7 +477,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
               const impData = await impRes.json();
               if (impData.company_id) {
-                window.location.href = `/companies/${impData.company_id}/`;
+                window.location.href = `/companies/${encodeURIComponent(impData.company_id)}/`;
               } else {
                 alert(impData.message || "Failed to import company");
                 btn.disabled = false;

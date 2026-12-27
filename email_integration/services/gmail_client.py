@@ -1,6 +1,7 @@
 import logging
 import time
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 import requests
 from django.utils import timezone
 from .token_manager import TokenManager, TokenError, TokenRevokedError
@@ -124,7 +125,8 @@ class GmailClient:
     def get_message(self, message_id: str, format_type: str = "full") -> Dict[str, Any]:
         """Fetch full details of a specific message by ID."""
         params = {"format": format_type}
-        resp = self._request("GET", f"messages/{message_id}", params=params)
+        safe_id = quote(str(message_id), safe="")
+        resp = self._request("GET", f"messages/{safe_id}", params=params)
         return resp.json()
 
     def list_history(

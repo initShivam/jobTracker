@@ -7,7 +7,8 @@ class EmailAccountAdmin(admin.ModelAdmin):
     list_display = ("email_address", "user", "provider", "is_active", "last_synced_at", "last_sync_status")
     list_filter = ("provider", "is_active", "last_sync_status")
     search_fields = ("email_address", "user__username")
-    readonly_fields = ("encrypted_refresh_token", "connected_at", "last_synced_at")
+    exclude = ("encrypted_refresh_token",)
+    readonly_fields = ("connected_at", "last_synced_at")
 
 
 @admin.register(ProcessedEmail)

@@ -1,3 +1,4 @@
+from email.utils import parseaddr
 import logging
 import secrets
 from urllib.parse import urlencode
@@ -11,13 +12,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views import View
-from applications.models import JobApplication
+from applications.models import JobApplication, SOURCE_CHOICES
 from .models import EmailAccount, EmailReviewItem, JobApplicationEmailEvent, ProcessedEmail
 from .services.email_sync import EmailSyncService
 from .services.status_mapper import StatusMapper
 from .services.token_manager import TokenManager, encrypt_token
 
 logger = logging.getLogger(__name__)
+VALID_SOURCES = {choice[0] for choice in SOURCE_CHOICES}
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -108,7 +110,7 @@ class GmailCallbackView(LoginRequiredMixin, View):
         state = request.GET.get("state")
         expected_state = request.session.pop("gmail_oauth_state", None)
 
-        if not state or not expected_state or state != expected_state:
+        if not state or not expected_state or not secrets.compare_digest(str(state), str(expected_state)):
             messages.error(request, "Invalid or expired OAuth state parameter. Please try connecting again.")
             return redirect("email_integration:dashboard")
 
@@ -136,7 +138,7 @@ class GmailCallbackView(LoginRequiredMixin, View):
             return redirect("email_integration:dashboard")
 
         if token_resp.status_code != 200:
-            logger.error("Token exchange failed (%s): %s", token_resp.status_code, token_resp.text)
+            logger.error("Token exchange failed with status %s", token_resp.status_code)
             messages.error(request, "Failed to authenticate with Google. Please verify your client credentials.")
             return redirect("email_integration:dashboard")
 
@@ -261,6 +263,9 @@ class EmailReviewActionView(LoginRequiredMixin, View):
 
     def post(self, request, pk: int, *args, **kwargs):
         review_item = get_object_or_404(EmailReviewItem, pk=pk, user=request.user)
+        if review_item.resolution_status != "pending":
+            messages.info(request, "This review item has already been resolved.")
+            return redirect("email_integration:dashboard")
         action = request.POST.get("action")
 
         if action == "dismiss":
@@ -271,14 +276,24 @@ class EmailReviewActionView(LoginRequiredMixin, View):
             return redirect("email_integration:dashboard")
 
         elif action == "confirm_new":
-            company = request.POST.get("company_name", "").strip() or review_item.extracted_data.get("company_name")
-            role = request.POST.get("job_role", "").strip() or review_item.extracted_data.get("job_role") or "Applicant"
+            company = (
+                request.POST.get("company_name", "").strip()
+                or (review_item.extracted_data.get("company_name") or "").strip()
+            )[:255]
+            role = (
+                request.POST.get("job_role", "").strip()
+                or (review_item.extracted_data.get("job_role") or "").strip()
+                or "Applicant"
+            )[:500]
             source = review_item.extracted_data.get("source_platform") or "Other"
+            if source not in VALID_SOURCES:
+                source = "Other"
 
             if not company:
                 messages.error(request, "Company name is required to create an application.")
                 return redirect("email_integration:dashboard")
 
+            _, sender_email = parseaddr(review_item.processed_email.sender or "")
             app = JobApplication.objects.create(
                 user=request.user,
                 company=company,
@@ -286,7 +301,7 @@ class EmailReviewActionView(LoginRequiredMixin, View):
                 status="Applied",
                 application_source=source,
                 applied_date=timezone.now().date(),
-                recruiter_email=review_item.processed_email.sender,
+                recruiter_email=sender_email.strip().lower()[:255],
                 notes=f"Created via Review Queue from email: {review_item.processed_email.subject}",
             )
 
@@ -312,7 +327,12 @@ class EmailReviewActionView(LoginRequiredMixin, View):
             return redirect("email_integration:dashboard")
 
         elif action == "merge_existing":
-            app_id = request.POST.get("application_id")
+            raw_app_id = request.POST.get("application_id", "")
+            try:
+                app_id = int(raw_app_id)
+            except (TypeError, ValueError):
+                messages.error(request, "Please select a valid application to attach.")
+                return redirect("email_integration:dashboard")
             app = get_object_or_404(JobApplication, pk=app_id, user=request.user)
 
             event_type = review_item.processed_email.event_type or "APPLICATION_UPDATE"

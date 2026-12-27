@@ -118,9 +118,10 @@ DB_HOST=<railway-postgres-host>
 DB_PORT=5432
 DB_SSLMODE=require  # Always required in production
 
-# Email
-EMAIL_HOST_USER=<your-email@gmail.com>
-EMAIL_HOST_PASSWORD=<gmail-app-password>
+# Email (Resend HTTPS API)
+RESEND_API_KEY=<resend-api-key>
+DEFAULT_FROM_EMAIL="Nexaris <verify@your-verified-domain.com>"
+PUBLIC_BASE_URL=https://your-app.onrender.com
 ```
 
 ### Static Files

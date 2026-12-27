@@ -6,7 +6,9 @@ import json
 from typing import Any
 
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.core.validators import URLValidator
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
@@ -47,6 +49,22 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 logger = logging.getLogger(__name__)
+_HTTP_URL_VALIDATOR = URLValidator(schemes=["http", "https"])
+
+
+def _safe_str(value: Any, max_len: int = 255) -> str:
+    return value.strip()[:max_len] if isinstance(value, str) else ""
+
+
+def _safe_http_url(value: Any, max_len: int = 500) -> str:
+    url = _safe_str(value, max_len)
+    if not url:
+        return ""
+    try:
+        _HTTP_URL_VALIDATOR(url)
+    except ValidationError:
+        return ""
+    return url
 
 
 # Curated Indian tech hubs and city aliases for search resolution
@@ -202,11 +220,15 @@ class CompanyListView(LoginRequiredMixin, View):
 
         data = []
         for c in page_obj:
-            top_techs = c.company_technologies.select_related("technology").order_by("-confidence")[:5]
+            prefetched_techs = sorted(
+                c.company_technologies.all(),
+                key=lambda ct: ct.confidence,
+                reverse=True,
+            )
             data.append({
                 "company": c,
-                "tech_count": c.company_technologies.count(),
-                "top_techs": [ct.technology.name for ct in top_techs],
+                "tech_count": len(prefetched_techs),
+                "top_techs": [ct.technology.name for ct in prefetched_techs[:5]],
                 "is_stale": is_company_stale(c),
                 "is_saved": c.pk in saved_company_ids,
             })
@@ -474,7 +496,10 @@ class ApiCompanyExternalSearchView(LoginRequiredMixin, View):
         except (json.JSONDecodeError, UnicodeDecodeError):
             return JsonResponse({"error": "Invalid JSON body"}, status=400)
 
-        query = payload.get("query", "").strip()
+        if not isinstance(payload, dict):
+            return JsonResponse({"error": "JSON body must be an object."}, status=400)
+
+        query = _safe_str(payload.get("query"), 200)
         if not query:
             return JsonResponse({"error": "Query string is required."}, status=400)
 
@@ -572,16 +597,23 @@ class ApiCompanyImportView(LoginRequiredMixin, View):
         except (json.JSONDecodeError, UnicodeDecodeError):
             return JsonResponse({"error": "Invalid JSON body"}, status=400)
 
-        name = payload.get("name", "").strip()
-        domain = payload.get("domain", "").strip()
-        external_id = payload.get("external_id", "").strip()
-        source = payload.get("source", "wikidata").strip()
-        country = payload.get("country", "").strip()
-        website = payload.get("website", "").strip()
-        description = payload.get("description", "").strip()
-        headquarters = payload.get("headquarters", "").strip()
-        industry = payload.get("industry", "").strip()
+        if not isinstance(payload, dict):
+            return JsonResponse({"error": "JSON body must be an object."}, status=400)
+
+        name = _safe_str(payload.get("name"), 255)
+        domain = _safe_str(payload.get("domain"), 255)
+        external_id = _safe_str(payload.get("external_id"), 255)
+        source = _safe_str(payload.get("source"), 50) or "wikidata"
+        if source not in {"wikidata", "opencorporates", "manual", "job_description"}:
+            source = "wikidata"
+        country = _safe_str(payload.get("country"), 100)
+        website = _safe_http_url(payload.get("website"), 500)
+        description = _safe_str(payload.get("description"), 5000)
+        headquarters = _safe_str(payload.get("headquarters"), 255)
+        industry = _safe_str(payload.get("industry"), 150)
         raw_payload = payload.get("raw_payload", {})
+        if not isinstance(raw_payload, dict) or len(json.dumps(raw_payload)) > 50000:
+            raw_payload = {}
 
         if not name:
             return JsonResponse({"error": "Company name is required."}, status=400)
@@ -609,7 +641,11 @@ class ApiCompanyImportView(LoginRequiredMixin, View):
 
         company_id = result.get("company_id")
         # Enqueue background technology and facts research safely
-        research_status = _safe_queue_company_research(company_id)
+        research_status = (
+            _safe_queue_company_research(company_id, user_id=request.user.pk)
+            if company_id
+            else "skipped"
+        )
         if request.user.is_authenticated and company_id:
             intel, _ = CompanyIntel.objects.get_or_create(
                 user=request.user,
@@ -681,28 +717,6 @@ class ApiCompanyResearchStatusView(LoginRequiredMixin, View):
             ResearchRun.objects.filter(company=company, user=request.user).order_by("-started_at").first()
             or ResearchRun.objects.filter(company=company, user__isnull=True).order_by("-started_at").first()
         )
-
-        if not latest_run:
-            status = "not_researched" if not company.last_researched_at else "completed"
-            return JsonResponse({
-                "company_id": company.pk,
-                "status": status,
-                "technologies_found": company.company_technologies.count(),
-                "last_researched_at": company.last_researched_at.isoformat() if company.last_researched_at else None,
-            })
-
-        return JsonResponse({
-            "company_id": company.pk,
-            "run_id": latest_run.pk,
-            "status": latest_run.status,
-            "sources_attempted": latest_run.sources_attempted,
-            "sources_succeeded": latest_run.sources_succeeded,
-            "technologies_found": latest_run.technologies_found,
-            "evidence_added": latest_run.evidence_added,
-            "errors": latest_run.errors,
-            "started_at": latest_run.started_at.isoformat(),
-            "completed_at": latest_run.completed_at.isoformat() if latest_run.completed_at else None,
-        })
 
         if not latest_run:
             status = "not_researched" if not company.last_researched_at else "completed"
@@ -858,15 +872,26 @@ class ApiUserCompanyIntelListView(LoginRequiredMixin, View):
         except (json.JSONDecodeError, UnicodeDecodeError):
             return JsonResponse({"error": "Invalid JSON body"}, status=400)
 
+        if not isinstance(payload, dict):
+            return JsonResponse({"error": "JSON body must be an object."}, status=400)
+
         company_id = payload.get("company_id")
-        company_name = payload.get("company_name", "").strip()
-        notes = payload.get("notes", "").strip()
+        company_name = _safe_str(payload.get("company_name"), 255)
+        notes = _safe_str(payload.get("notes"), 20000)
         research_data = payload.get("research_data", {})
+        if not isinstance(research_data, dict):
+            return JsonResponse({"error": "research_data must be a JSON object."}, status=400)
 
         if not company_name and not company_id:
             return JsonResponse({"error": "Company name or company_id required"}, status=400)
 
-        company = get_object_or_404(Company, pk=company_id) if company_id else None
+        if company_id is not None:
+            try:
+                company_id = int(company_id)
+            except (TypeError, ValueError):
+                return JsonResponse({"error": "company_id must be a valid integer."}, status=400)
+
+        company = get_object_or_404(Company, pk=company_id) if company_id is not None else None
         if company and not company_name:
             company_name = company.name
 
@@ -917,9 +942,16 @@ class ApiUserCompanyIntelDetailView(LoginRequiredMixin, View):
         except (json.JSONDecodeError, UnicodeDecodeError):
             return JsonResponse({"error": "Invalid JSON body"}, status=400)
 
+        if not isinstance(payload, dict):
+            return JsonResponse({"error": "JSON body must be an object."}, status=400)
+
         if "notes" in payload:
-            intel.notes = payload["notes"]
+            if not isinstance(payload["notes"], str):
+                return JsonResponse({"error": "notes must be a string."}, status=400)
+            intel.notes = payload["notes"][:20000]
         if "research_data" in payload:
+            if not isinstance(payload["research_data"], dict):
+                return JsonResponse({"error": "research_data must be a JSON object."}, status=400)
             intel.research_data = payload["research_data"]
         intel.save()
 

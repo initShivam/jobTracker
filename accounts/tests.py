@@ -6,7 +6,7 @@ from django.core import mail
 from accounts.models import Profile
 from accounts.forms import RegisterForm
 from accounts.emails import send_verification_email
-from accounts.checks import email_delivery_configuration_check
+from accounts.checks import resend_email_configuration_check
 from accounts.tokens import email_verification_token_generator
 
 
@@ -33,23 +33,21 @@ class UserProfileSignalTest(TestCase):
 
 class EmailConfigurationCheckTests(TestCase):
     @override_settings(
-        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
-        EMAIL_HOST_USER="",
-        EMAIL_HOST_PASSWORD="",
-        DEFAULT_FROM_EMAIL="webmaster@localhost",
+        EMAIL_BACKEND="accounts.email_backends.ResendEmailBackend",
+        RESEND_API_KEY="",
+        DEFAULT_FROM_EMAIL="verify@example.com",
     )
-    def test_warns_when_smtp_credentials_are_missing(self):
-        warnings = email_delivery_configuration_check(None)
+    def test_warns_when_resend_key_is_missing(self):
+        warnings = resend_email_configuration_check(None)
         self.assertIn("accounts.W001", {warning.id for warning in warnings})
 
     @override_settings(
-        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
-        EMAIL_HOST_USER="sender@example.com",
-        EMAIL_HOST_PASSWORD="test-password",
-        DEFAULT_FROM_EMAIL="different@example.com",
+        EMAIL_BACKEND="accounts.email_backends.ResendEmailBackend",
+        RESEND_API_KEY="test-key",
+        DEFAULT_FROM_EMAIL="invalid sender",
     )
-    def test_warns_when_sender_does_not_match_smtp_account(self):
-        warnings = email_delivery_configuration_check(None)
+    def test_warns_when_resend_sender_is_invalid(self):
+        warnings = resend_email_configuration_check(None)
         self.assertIn("accounts.W002", {warning.id for warning in warnings})
 
 
@@ -124,6 +122,7 @@ class LogoutSecurityTest(TestCase):
 
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="noreply@example.com",
     SECURE_SSL_REDIRECT=False,
 )
 class PasswordResetFlowTest(TestCase):
@@ -167,13 +166,14 @@ class PasswordResetFlowTest(TestCase):
 
 @override_settings(
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    DEFAULT_FROM_EMAIL="noreply@example.com",
     SECURE_SSL_REDIRECT=False,
 )
 class EmailVerificationFlowTest(TestCase):
     def setUp(self):
         self.client = Client()
 
-    def test_registration_activates_user_without_requiring_verification(self):
+    def test_registration_sends_verification_and_allows_login_before_verifying(self):
         response = self.client.post(
             reverse("register"),
             {
@@ -185,12 +185,14 @@ class EmailVerificationFlowTest(TestCase):
                 "password2": "SecurePass123!@",
             },
         )
-        self.assertRedirects(response, reverse("login"))
+        self.assertRedirects(response, reverse("email_verification_sent"))
 
         user = User.objects.get(username="alicesmith")
         self.assertTrue(user.is_active)
         self.assertFalse(user.profile.email_verified)
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["alice@example.com"])
+        self.assertIn("/accounts/verify-email/", mail.outbox[0].body)
 
         login_response = self.client.post(
             reverse("login"),
@@ -326,4 +328,95 @@ class EmailVerificationFlowTest(TestCase):
         )
         self.assertRedirects(response, reverse("login"))
         self.assertEqual(len(mail.outbox), 0)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class DeleteAccountTest(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.user = User.objects.create_user(
+            username="delete_me",
+            email="deleteme@example.com",
+            password="StrongPassword123!",
+        )
+        self.other_user = User.objects.create_user(
+            username="keep_me",
+            email="keepme@example.com",
+            password="StrongPassword123!",
+        )
+
+    def test_delete_account_requires_authentication(self):
+        response = self.client.post(reverse("delete_account"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response.url)
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_delete_account_disallows_get(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("delete_account"))
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_profile_page_renders_delete_confirmation_modal(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("profile"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="openDeleteAccountBtn"')
+        self.assertContains(response, 'id="deleteAccountDialog"')
+        self.assertContains(response, reverse("delete_account"))
+        self.assertContains(response, "Yes, Delete Account")
+        self.assertContains(response, ">\n        No\n")
+
+    @patch("email_integration.services.token_manager.TokenManager.revoke_account")
+    def test_delete_account_removes_user_data_files_and_logs_out(self, mock_revoke):
+        from datetime import date
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from applications.models import JobApplication
+        from email_integration.models import EmailAccount
+
+        profile = self.user.profile
+        profile.resume.save(
+            "delete_me_resume.pdf",
+            SimpleUploadedFile("delete_me_resume.pdf", b"%PDF-1.4\n%test", content_type="application/pdf"),
+            save=True,
+        )
+        resume_name = profile.resume.name
+        resume_storage = profile.resume.storage
+
+        app = JobApplication.objects.create(
+            user=self.user,
+            company="Acme",
+            role="Engineer",
+            applied_date=date.today(),
+        )
+        other_app = JobApplication.objects.create(
+            user=self.other_user,
+            company="OtherCo",
+            role="Analyst",
+            applied_date=date.today(),
+        )
+        email_account = EmailAccount.objects.create(
+            user=self.user,
+            email_address="deleteme@gmail.com",
+            provider="gmail",
+            encrypted_refresh_token="dummy",
+            is_active=True,
+        )
+
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("delete_account"))
+
+        self.assertRedirects(response, reverse("landing"))
+        self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+        self.assertFalse(Profile.objects.filter(user_id=self.user.pk).exists())
+        self.assertFalse(JobApplication.objects.filter(pk=app.pk).exists())
+        self.assertFalse(EmailAccount.objects.filter(pk=email_account.pk).exists())
+        self.assertFalse(resume_storage.exists(resume_name))
+        mock_revoke.assert_called_once()
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        # Other user's account and data must remain untouched
+        self.assertTrue(User.objects.filter(pk=self.other_user.pk).exists())
+        self.assertTrue(JobApplication.objects.filter(pk=other_app.pk).exists())
+
 

@@ -42,6 +42,7 @@ class ResumeImportForm(forms.Form):
             self.add_error("resume_file", "Choose one resume source at a time.")
         return cleaned
 
+
 class JobApplicationForm(forms.ModelForm):
 
     class Meta:
@@ -94,33 +95,46 @@ class JobApplicationForm(forms.ModelForm):
                 field.widget.attrs["class"] = "form-control"
 
     def clean_resume(self):
-
         resume = self.cleaned_data.get("resume")
-
         if not resume:
             return resume
 
-        allowed_extensions = [
-            ".pdf",
-            ".doc",
-            ".docx",
-        ]
+        raw_name = getattr(resume, "name", "")
+        if not raw_name or "\x00" in raw_name:
+            raise forms.ValidationError("Filename contains invalid or unsafe characters.")
 
-        extension = os.path.splitext(
-            resume.name
-        )[1].lower()
+        sanitized = raw_name.replace("\\", "/")
+        base_name = os.path.basename(sanitized)
+        if not base_name or ".." in sanitized:
+            raise forms.ValidationError("Filename attempts unsafe path traversal.")
 
-        if extension not in allowed_extensions:
+        extension = os.path.splitext(base_name)[1].lower()
+        if extension not in {".pdf", ".doc", ".docx"}:
+            raise forms.ValidationError("Only PDF, DOC and DOCX files are allowed.")
 
-            raise forms.ValidationError(
-                "Only PDF, DOC and DOCX files are allowed."
-            )
+        content_type = getattr(resume, "content_type", None)
+        if content_type:
+            ct = content_type.lower().split(";")[0].strip()
+            if ct in {
+                "text/html",
+                "text/javascript",
+                "application/javascript",
+                "application/x-javascript",
+                "application/x-sh",
+                "application/x-executable",
+                "application/x-msdos-program",
+                "application/x-bat",
+            }:
+                raise forms.ValidationError("The selected file format is not permitted.")
+
+        if resume.size == 0:
+            raise forms.ValidationError("The uploaded file is empty.")
 
         if resume.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Resume size cannot exceed 5 MB.")
 
-            raise forms.ValidationError(
-                "Resume size cannot exceed 5 MB."
-            )
+        if extension in {".pdf", ".docx"}:
+            return validate_resume_upload(resume)
 
         return resume
 

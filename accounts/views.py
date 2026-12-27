@@ -1,10 +1,11 @@
 import logging
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView, PasswordChangeView
 from django.core.exceptions import SuspiciousFileOperation
+from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 class RegisterView(CreateView):
     form_class = RegisterForm
     template_name = "accounts/register.html"
-    success_url = reverse_lazy("login")
+    success_url = reverse_lazy("email_verification_sent")
 
     def dispatch(self, request, *args, **kwargs):
         # Already-authenticated users must not be able to register a second account.
@@ -37,7 +38,18 @@ class RegisterView(CreateView):
         user = form.save(commit=False)
         user.is_active = True
         user.save()
-        messages.success(self.request, "Account created. You can now sign in.")
+        sent = send_verification_email(self.request, user)
+        self.request.session["verification_email"] = user.email
+        if sent:
+            messages.success(
+                self.request,
+                "Verification email sent. You can sign in now, even before verifying your email.",
+            )
+        else:
+            messages.warning(
+                self.request,
+                "Account created. Verification email could not be sent; you can sign in now and retry verification later.",
+            )
         return redirect(self.success_url)
 
     def form_invalid(self, form):
@@ -69,8 +81,9 @@ class VerifyEmailView(View):
             user = None
 
         if user is not None and email_verification_token_generator.check_token(user, token):
-            user.is_active = True
-            user.save(update_fields=["is_active"])
+            if not user.is_active:
+                user.is_active = True
+                user.save(update_fields=["is_active"])
             if hasattr(user, "profile"):
                 user.profile.email_verified = True
                 user.profile.save(update_fields=["email_verified", "updated_at"])
@@ -244,8 +257,12 @@ class ProfileView(LoginRequiredMixin, UpdateView):
                 from applications.job_views import _queue_user_recommendation_refresh
                 refresh_candidate_snapshot(self.request.user)
                 _queue_user_recommendation_refresh(self.request.user)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "Could not refresh candidate matching evidence for user %s: %s",
+                    self.request.user.pk,
+                    exc,
+                )
 
         messages.success(
             self.request,
@@ -336,6 +353,7 @@ class ProfileResumeImportConfirmView(LoginRequiredMixin, View):
         user_fields = {"first_name", "last_name", "email"}
         profile_fields = {"phone_number", "address", "headline", "linkedin", "github", "portfolio", "other_links"}
         accepted = []
+        email_changed = False
         for name, _label, _kind in ProfileResumeReviewForm.FIELD_LABELS:
             if request.POST.get(f"accept_{name}") != "1":
                 continue
@@ -343,6 +361,8 @@ class ProfileResumeImportConfirmView(LoginRequiredMixin, View):
             if not value:
                 continue
             if name in user_fields:
+                if name == "email" and value.strip().lower() != (request.user.email or "").strip().lower():
+                    email_changed = True
                 setattr(request.user, name, value)
                 accepted.append(name)
             elif name in profile_fields:
@@ -350,8 +370,12 @@ class ProfileResumeImportConfirmView(LoginRequiredMixin, View):
                 accepted.append(name)
         if user_fields.intersection(accepted):
             request.user.save(update_fields=list(user_fields.intersection(accepted)))
-        if profile_fields.intersection(accepted):
-            profile.save(update_fields=list(profile_fields.intersection(accepted) | {"updated_at"}))
+        profile_update_fields = list(profile_fields.intersection(accepted))
+        if email_changed:
+            profile.email_verified = False
+            profile_update_fields.append("email_verified")
+        if profile_update_fields:
+            profile.save(update_fields=profile_update_fields + ["updated_at"])
         messages.success(request, f"Profile updated with {len(accepted)} approved resume suggestion(s)." if accepted else "No resume suggestions were applied.")
         return redirect("profile")
 
@@ -384,3 +408,85 @@ class UserPasswordChangeView(LoginRequiredMixin, PasswordChangeView):
         )
 
         return super().form_valid(form)
+
+
+class DeleteAccountView(LoginRequiredMixin, View):
+    """Permanently delete the signed-in user's account and all associated data."""
+
+    http_method_names = ["post"]
+
+    def get(self, request, *args, **kwargs):
+        return HttpResponseNotAllowed(["POST"])
+
+    def post(self, request, *args, **kwargs):
+        user = request.user
+        user_pk = user.pk
+
+        # Collect uploaded files before cascading delete so they can be removed after commit.
+        files_to_delete = []
+        try:
+            profile = user.profile
+        except Profile.DoesNotExist:
+            profile = None
+        if profile:
+            if profile.profile_picture:
+                files_to_delete.append(profile.profile_picture)
+            if profile.resume:
+                files_to_delete.append(profile.resume)
+
+        from applications.models import ResumeAnalysis
+
+        for app in (
+            JobApplication.objects.filter(user=user)
+            .exclude(resume="")
+            .exclude(resume__isnull=True)
+        ):
+            files_to_delete.append(app.resume)
+
+        for analysis in (
+            ResumeAnalysis.objects.filter(user=user)
+            .exclude(resume="")
+            .exclude(resume__isnull=True)
+        ):
+            files_to_delete.append(analysis.resume)
+
+        # Best-effort revocation of connected Gmail OAuth tokens before removing rows.
+        try:
+            from email_integration.models import EmailAccount
+            from email_integration.services.token_manager import TokenManager
+
+            for email_account in EmailAccount.objects.filter(user=user, is_active=True):
+                try:
+                    TokenManager.revoke_account(email_account)
+                except Exception as exc:
+                    logger.warning(
+                        "Failed to revoke email account %s during deletion of user %s: %s",
+                        email_account.pk,
+                        user_pk,
+                        exc,
+                    )
+        except Exception as exc:
+            logger.warning(
+                "Skipping email token revocation during deletion of user %s: %s",
+                user_pk,
+                exc,
+            )
+
+        with transaction.atomic():
+            user.delete()
+
+        # Flush session before attaching the confirmation message so the message survives redirect.
+        logout(request)
+
+        for file_field in files_to_delete:
+            try:
+                file_field.delete(save=False)
+            except Exception as exc:
+                logger.warning(
+                    "Failed to delete stored file during deletion of user %s: %s",
+                    user_pk,
+                    exc,
+                )
+
+        messages.success(request, "Your account has been permanently deleted.")
+        return redirect("landing")

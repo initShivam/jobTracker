@@ -116,8 +116,9 @@ SECRET_KEY=your_secret_key
 
 DEBUG=True
 
-EMAIL_HOST_USER=your_email@gmail.com
-EMAIL_HOST_PASSWORD=your_app_password
+RESEND_API_KEY=re_your_api_key
+DEFAULT_FROM_EMAIL="Nexaris <verify@your-verified-domain.com>"
+PUBLIC_BASE_URL=https://your-app.onrender.com
 
 DB_NAME=jobTracker
 DB_USER=postgres

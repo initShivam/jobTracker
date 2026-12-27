@@ -270,9 +270,9 @@ class JobMatchesRefreshView(LoginRequiredMixin, View):
         except (CandidateEvidenceError, JobProviderError) as exc:
             messages.error(request, str(exc))
             return redirect("job_matches")
-        except Exception as exc:
+        except Exception:
             logger.exception("Job matches refresh failed")
-            messages.error(request, f"Unable to refresh job matches: {exc}")
+            messages.error(request, "Unable to refresh job matches right now. Please try again later.")
             return redirect("job_matches")
         if result.is_demo:
             messages.info(
@@ -357,11 +357,18 @@ class ApiJobListView(LoginRequiredMixin, View):
             page = _bounded_page(request.GET.get("page"))
             paginator = Paginator(items, _bounded_page_size(request.GET.get("page_size")))
             page_obj = paginator.get_page(page)
+            page_posting_ids = [item.posting_id for item in page_obj.object_list]
+            saved_ids = set(
+                SavedJob.objects.filter(
+                    user=request.user,
+                    posting_id__in=page_posting_ids,
+                ).values_list("posting_id", flat=True)
+            )
             data = [
                 _posting_payload(
                     item.posting,
                     item,
-                    SavedJob.objects.filter(user=request.user, posting=item.posting).exists(),
+                    item.posting_id in saved_ids,
                 )
                 for item in page_obj.object_list
             ]
@@ -385,11 +392,25 @@ class ApiJobListView(LoginRequiredMixin, View):
             page_obj = Paginator(queryset, _bounded_page_size(request.GET.get("page_size"))).get_page(
                 _bounded_page(request.GET.get("page"))
             )
+            page_posting_ids = [item.pk for item in page_obj.object_list]
+            saved_ids = set(
+                SavedJob.objects.filter(
+                    user=request.user,
+                    posting_id__in=page_posting_ids,
+                ).values_list("posting_id", flat=True)
+            )
+            recs_by_posting = {
+                rec.posting_id: rec
+                for rec in JobRecommendation.objects.filter(
+                    user=request.user,
+                    posting_id__in=page_posting_ids,
+                )
+            }
             data = [
                 _posting_payload(
                     item,
-                    JobRecommendation.objects.filter(user=request.user, posting=item).first(),
-                    SavedJob.objects.filter(user=request.user, posting=item).exists(),
+                    recs_by_posting.get(item.pk),
+                    item.pk in saved_ids,
                 )
                 for item in page_obj.object_list
             ]
@@ -504,8 +525,12 @@ class ApiJobPreferenceView(LoginRequiredMixin, View):
         ):
             if key not in payload:
                 payload[key] = ", ".join(str(item) for item in (getattr(preference, key) or []))
-            if isinstance(payload.get(key), list):
+            elif isinstance(payload.get(key), list):
                 payload[key] = ", ".join(str(item) for item in payload[key])
+            elif payload.get(key) is None:
+                payload[key] = ""
+            elif not isinstance(payload.get(key), str):
+                return JsonResponse({"error": f"'{key}' must be a string or list of strings."}, status=400)
         for key in ("remote_scope", "work_mode", "experience_level", "salary_currency"):
             payload.setdefault(key, getattr(preference, key))
         payload.setdefault(
@@ -535,9 +560,9 @@ class ApiJobRefreshView(LoginRequiredMixin, View):
             result = refresh_for_user(request.user)
         except (CandidateEvidenceError, JobProviderError) as exc:
             return JsonResponse({"error": str(exc)}, status=503)
-        except Exception as exc:
+        except Exception:
             logger.exception("Job matches API refresh failed")
-            return JsonResponse({"error": str(exc)}, status=500)
+            return JsonResponse({"error": "Unable to refresh job matches right now."}, status=500)
         return JsonResponse(
             {
                 "provider": result.provider,
